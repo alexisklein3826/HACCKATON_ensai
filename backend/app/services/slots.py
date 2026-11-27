@@ -102,9 +102,22 @@ def free_slots(
     return result
 
 
-def free_in_windows(busy: list[Interval], windows: list[Interval], min_duration: timedelta) -> list[Interval]:
-    """Parties libres (>= min_duration) de fenêtres quelconques (ex. heures d'éveil d'un jour)."""
+def free_in_windows(busy: list[Interval], windows: list[Interval], min_duration: timedelta,
+                    protect_breaks: bool = True) -> list[Interval]:
+    """Parties libres (>= min_duration) de fenêtres quelconques (ex. heures d'éveil d'un jour),
+    hors pauses repas protégées (même règle que free_slots)."""
     busy = merge_intervals(busy)
+    if protect_breaks and windows:
+        days: set = set()
+        for ws, we in windows:
+            day = ws.date()
+            while day <= we.date():
+                days.add(day)
+                day += timedelta(days=1)
+        extra: list[Interval] = []
+        for day in sorted(days):
+            extra += break_reservations(busy, day)
+        busy = merge_intervals(busy + extra)
     result: list[Interval] = []
     for ws, we in merge_intervals(windows):
         cursor = ws
