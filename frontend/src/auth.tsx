@@ -8,6 +8,7 @@ type AuthCtx = {
   login: (username: string, password: string) => Promise<void>;
   register: (username: string, password: string, displayName: string) => Promise<void>;
   logout: () => void;
+  updateUser: (u: User) => void; // après modification du pseudo / de la photo
 };
 
 const Ctx = createContext<AuthCtx | null>(null);
@@ -42,7 +43,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }, [qc]);
 
-  return <Ctx.Provider value={{ user, loading, login, register, logout }}>{children}</Ctx.Provider>;
+  const updateUser = useCallback((u: User) => {
+    setUser(u);
+    qc.invalidateQueries({ queryKey: ["groups"] }); // les membres affichés reprennent la nouvelle photo / le pseudo
+  }, [qc]);
+
+  return <Ctx.Provider value={{ user, loading, login, register, logout, updateUser }}>{children}</Ctx.Provider>;
 }
 
 export function useAuth() {

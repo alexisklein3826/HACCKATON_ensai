@@ -1,5 +1,5 @@
 ﻿// Client de l'API â€” miroir de docs/API.md
-export type User = { id: number; username: string; display_name: string; color: string };
+export type User = { id: number; username: string; display_name: string; color: string; avatar?: string | null };
 export type EventKind = "cours" | "perso" | "reunion" | "tache";
 export type CalEvent = {
   id: number; title: string; start: string; end: string; kind: EventKind;
@@ -87,6 +87,7 @@ export const api = {
   register: (username: string, password: string, display_name: string) =>
     request<Auth>("/auth/register", { body: { username, password, display_name } }),
   me: () => request<User>("/auth/me"),
+  updateMe: (p: { display_name?: string; avatar?: string | null }) => request<User>("/auth/me", { method: "PATCH", body: p }),
   changePassword: (current_password: string, new_password: string) =>
     request<void>("/auth/change-password", { body: { current_password, new_password } }),
 

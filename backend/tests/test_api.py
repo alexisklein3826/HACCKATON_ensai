@@ -22,6 +22,21 @@ def test_auth_flow(client):
     assert client.post("/api/auth/login", json={"username": "lea", "password": "nouveau1"}).status_code == 200
 
 
+def test_profile_pseudo_and_avatar(client):
+    a = register(client, "zoe")
+    pic = "data:image/jpeg;base64,/9j/4AAQSkZJRg=="
+    r = client.patch("/api/auth/me", headers=a["h"], json={"display_name": "  Zozo ", "avatar": pic})
+    assert r.status_code == 200 and r.json()["display_name"] == "Zozo" and r.json()["avatar"] == pic
+    assert client.get("/api/auth/me", headers=a["h"]).json()["avatar"] == pic
+    # l'avatar suit l'utilisateur dans les groupes
+    g = client.post("/api/groups", headers=a["h"], json={"name": "G"}).json()
+    assert g["members"][0]["avatar"] == pic
+    # refus : pas une image / pseudo vide ; retrait de la photo
+    assert client.patch("/api/auth/me", headers=a["h"], json={"avatar": "javascript:alert(1)"}).status_code == 422
+    assert client.patch("/api/auth/me", headers=a["h"], json={"display_name": "   "}).status_code == 422
+    assert client.patch("/api/auth/me", headers=a["h"], json={"avatar": None}).json()["avatar"] is None
+
+
 def test_ics_import_dedup(client):
     a = register(client, "lea")
     s = datetime(2026, 12, 1, 8, 30)

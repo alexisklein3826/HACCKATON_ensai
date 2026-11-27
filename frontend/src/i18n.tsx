@@ -89,6 +89,7 @@ const fr = {
 
   // Page projet
   project_sub: "{type} · rendu le {date} · {left}", deadline_passed: "échéance dépassée",
+  pseudo: "Pseudo", pseudo_hint: "Nom affiché dans tes groupes. Tu te connectes toujours avec @{username}.", pseudo_saved: "Pseudo mis à jour", pseudo_empty: "Le pseudo ne peut pas être vide", avatar_change: "Changer la photo", avatar_remove: "Retirer la photo", avatar_saved: "Photo de profil mise à jour", avatar_removed: "Photo retirée", avatar_not_image: "Choisis une image (JPG, PNG…)",
   rsvp_pending: "En attente de ta réponse", rsvp_accepted: "Tu participes", rsvp_declined: "Tu as refusé", rsvp_accept: "Accepter", rsvp_decline: "Refuser", rsvp_attendees: "Réponses du groupe", rsvp_done_accept: "Réunion acceptée", rsvp_done_decline: "Réunion refusée — elle disparaît de ton agenda", rsvp_invitations: "Invitations à des réunions ({n})",
   gauge_progress: "Avancement", gauge_start: "0 % · Départ", gauge_end: "100 % · Rendu (J-{n})", gauge_you: "Vous : {n} % (actuel)", gauge_target: "Objectif : {n} % (attendu)", gauge_behind: "Retard : {n} pts d’écart (+{h} h à rattraper)", gauge_ahead: "En avance : +{n} pts sur le planning", gauge_ontrack: "Pile dans les temps", gauge_cadence: "Cadence requise : {h} h/jour pour finir à temps · {d} j restants",
   schedule_title: "Suivi du planning", schedule_gap: "pts d’écart avec le planning", days_left: "{n} jour(s) restants",
@@ -283,6 +284,7 @@ const en: Dict = {
   no_files_text: "Drop the instructions, data or study notes so the whole group can access them.", download: "Download",
   project_sub: "{type} · due {date} · {left}", deadline_passed: "deadline passed",
   rsvp_pending: "Waiting for your answer", rsvp_accepted: "You’re attending", rsvp_declined: "You declined", rsvp_accept: "Accept", rsvp_decline: "Decline", rsvp_attendees: "Group answers", rsvp_done_accept: "Meeting accepted", rsvp_done_decline: "Meeting declined — removed from your calendar", rsvp_invitations: "Meeting invitations ({n})",
+  pseudo: "Nickname", pseudo_hint: "Name shown in your groups. You still sign in with @{username}.", pseudo_saved: "Nickname updated", pseudo_empty: "Nickname cannot be empty", avatar_change: "Change photo", avatar_remove: "Remove photo", avatar_saved: "Profile photo updated", avatar_removed: "Photo removed", avatar_not_image: "Pick an image (JPG, PNG…)",
   gauge_progress: "Progress", gauge_start: "0 % · Start", gauge_end: "100 % · Due (D-{n})", gauge_you: "You: {n} % (actual)", gauge_target: "Target: {n} % (expected)", gauge_behind: "Behind: {n} pts (+{h} h to catch up)", gauge_ahead: "Ahead: +{n} pts vs. plan", gauge_ontrack: "Right on schedule", gauge_cadence: "Required pace: {h} h/day to finish on time · {d} days left",
   schedule_title: "Schedule tracking", schedule_gap: "pts vs. plan", days_left: "{n} day(s) left",
   real_progress: "Actual progress", expected_progress: "Where you should be",
@@ -467,6 +469,7 @@ const es: Dict = {
   project_sub: "{type} · entrega el {date} · {left}", deadline_passed: "plazo vencido",
   rsvp_pending: "Pendiente de tu respuesta", rsvp_accepted: "Asistes", rsvp_declined: "Has rechazado", rsvp_accept: "Aceptar", rsvp_decline: "Rechazar", rsvp_attendees: "Respuestas del grupo", rsvp_done_accept: "Reunión aceptada", rsvp_done_decline: "Reunión rechazada — desaparece de tu agenda", rsvp_invitations: "Invitaciones a reuniones ({n})",
   gauge_progress: "Avance", gauge_start: "0 % · Inicio", gauge_end: "100 % · Entrega (D-{n})", gauge_you: "Vosotros: {n} % (actual)", gauge_target: "Objetivo: {n} % (esperado)", gauge_behind: "Retraso: {n} pts (+{h} h por recuperar)", gauge_ahead: "Adelanto: +{n} pts sobre el plan", gauge_ontrack: "Justo a tiempo", gauge_cadence: "Ritmo necesario: {h} h/día para terminar a tiempo · {d} días restantes",
+  pseudo: "Apodo", pseudo_hint: "Nombre visible en tus grupos. Sigues entrando con @{username}.", pseudo_saved: "Apodo actualizado", pseudo_empty: "El apodo no puede estar vacío", avatar_change: "Cambiar foto", avatar_remove: "Quitar foto", avatar_saved: "Foto de perfil actualizada", avatar_removed: "Foto quitada", avatar_not_image: "Elige una imagen (JPG, PNG…)",
   schedule_title: "Seguimiento del plan", schedule_gap: "pts respecto al plan", days_left: "{n} día(s) restantes",
   real_progress: "Avance real", expected_progress: "Dónde deberíais estar",
   equity_title: "Equidad del reparto (horas)", chart_assigned: "Asignadas", chart_done: "Hechas",

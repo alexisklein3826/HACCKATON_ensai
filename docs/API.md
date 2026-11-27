@@ -7,7 +7,7 @@ Toute modification de ce contrat → 1 ligne dans `docs/DECISIONS.md`.
 
 ## Types
 ```ts
-User        { id, username, display_name, color }            // color = "#rrggbb"
+User        { id, username, display_name, color, avatar|null } // color = "#rrggbb" ; avatar = data URL image 256 px ; display_name = pseudo
 Event       { id, title, start, end, kind, location|null, group_id|null, task_id|null, subject|null, slot_type|null, color|null, rsvp|null }
             // rsvp (réunions de groupe) : "pending" | "accepted" | "declined"
             // slot_type: "cm"|"td"|"tp"|"perso"|"sport"|"groupe"|"reunion"|"autre" (déduit à l import .ics) ; color = couleur de la matière
@@ -33,6 +33,7 @@ Alert       { code: "late"|"unassigned"|"overloaded"|"underloaded"|"behind", par
 | POST | `/auth/register` | `{username, password(≥6), display_name}` | 201 `{access_token, token_type, user}` |
 | POST | `/auth/login` | `{username, password}` | `{access_token, token_type, user}` |
 | GET | `/auth/me` | — | `User` |
+| PATCH | `/auth/me` | `{display_name?, avatar?}` (avatar `data:image/jpeg\|png\|webp;base64,…` ≤ 400 Ko, `null` = retirer) | `User` |
 | POST | `/auth/change-password` | `{current_password, new_password(≥6)}` | 204 (400 si mot de passe actuel faux) |
 
 ## Agenda (événements de l'utilisateur connecté)

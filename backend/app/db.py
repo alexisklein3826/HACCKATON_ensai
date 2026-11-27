@@ -27,6 +27,7 @@ def _migrate() -> None:
         "events": [("subject", "VARCHAR"), ("slot_type", "VARCHAR"), ("color", "VARCHAR"), ("rsvp", "VARCHAR")],
         "projects": [("status", "VARCHAR DEFAULT 'active'"), ("created_by", "INTEGER")],
         "tasks": [("skill", "VARCHAR")],
+        "users": [("avatar", "TEXT")],
     }
     with engine.begin() as conn:
         for table, columns in new_columns.items():

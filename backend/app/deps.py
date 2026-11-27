@@ -13,7 +13,7 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
 def user_read(u: User) -> UserRead:
-    return UserRead(id=u.id, username=u.username, display_name=u.display_name, color=u.color)
+    return UserRead(id=u.id, username=u.username, display_name=u.display_name, color=u.color, avatar=u.avatar)
 
 
 def group_members(session: Session, group_id: int) -> list[User]:

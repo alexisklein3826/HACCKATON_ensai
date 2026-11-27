@@ -7,7 +7,8 @@ import { api, surveyApi } from "../api";
 import ProfileSurvey from "../components/ProfileSurvey";
 import { useAuth } from "../auth";
 import { ThemeGrid } from "../components/Logo";
-import { Avatar, Button, Card, PageHeader } from "../components/ui";
+import ProfileEditor from "../components/ProfileEditor";
+import { Button, Card, PageHeader } from "../components/ui";
 import { LANGS, useI18n } from "../i18n";
 
 function Section({ icon, title, sub, children }: { icon: ReactNode; title: string; sub?: string; children: ReactNode }) {
@@ -53,15 +54,7 @@ export default function Settings() {
       <PageHeader title={t("nav_settings")} subtitle={t("settings_sub")} />
       <div className="grid gap-6">
         <Section icon={<UserRound className="h-4 w-4" />} title={t("profile")}>
-          {user && (
-            <div className="flex items-center gap-4">
-              <Avatar user={user} size={10} />
-              <div>
-                <p className="font-semibold text-slate-900">{user.display_name}</p>
-                <p className="text-sm text-slate-500">@{user.username}</p>
-              </div>
-            </div>
-          )}
+          {user && <ProfileEditor key={user.display_name} user={user} />}
         </Section>
 
         <Section icon={<ClipboardList className="h-4 w-4" />} title={t("settings_profile")} sub={t("settings_profile_sub")}>

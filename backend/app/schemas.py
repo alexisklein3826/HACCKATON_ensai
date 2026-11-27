@@ -28,6 +28,16 @@ class UserRead(BaseModel):
     username: str
     display_name: str
     color: str
+    avatar: Optional[str] = None
+
+
+AVATAR_PATTERN = r"^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$"
+
+
+class MeUpdate(BaseModel):
+    """Pseudo (nom affiché) et/ou photo de profil ; avatar = null pour la retirer."""
+    display_name: Optional[str] = Field(default=None, min_length=1, max_length=50)
+    avatar: Optional[str] = Field(default=None, max_length=400_000, pattern=AVATAR_PATTERN)
 
 
 class RegisterIn(BaseModel):

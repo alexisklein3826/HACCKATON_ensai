@@ -46,9 +46,13 @@ export function PageHeader({ title, subtitle, actions }: { title: ReactNode; sub
   );
 }
 
-export function Avatar({ user, size = 8 }: { user: Pick<User, "display_name" | "color">; size?: 6 | 8 | 10 }) {
+export function Avatar({ user, size = 8 }: { user: Pick<User, "display_name" | "color"> & { avatar?: string | null }; size?: 6 | 8 | 10 | 20 }) {
   const initials = user.display_name.split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase();
-  const dims = { 6: "h-6 w-6 text-[10px]", 8: "h-8 w-8 text-xs", 10: "h-10 w-10 text-sm" }[size];
+  const dims = { 6: "h-6 w-6 text-[10px]", 8: "h-8 w-8 text-xs", 10: "h-10 w-10 text-sm", 20: "h-20 w-20 text-2xl" }[size];
+  if (user.avatar) {
+    return <img src={user.avatar} alt={user.display_name} title={user.display_name}
+      className={clsx("inline-block shrink-0 rounded-full object-cover ring-2 ring-surface", dims)} />;
+  }
   return (
     <span title={user.display_name} style={{ backgroundColor: user.color }}
       className={clsx("inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white ring-2 ring-surface", dims)}>

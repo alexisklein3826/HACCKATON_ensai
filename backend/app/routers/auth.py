@@ -6,7 +6,7 @@ from sqlmodel import select
 from app.auth import create_token, hash_password, verify_password
 from app.deps import CurrentUser, SessionDep, user_read
 from app.models import User
-from app.schemas import LoginIn, PasswordChange, RegisterIn, TokenOut, UserRead
+from app.schemas import LoginIn, MeUpdate, PasswordChange, RegisterIn, TokenOut, UserRead
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -40,6 +40,22 @@ def login(data: LoginIn, session: SessionDep):
 
 @router.get("/me", response_model=UserRead)
 def me(user: CurrentUser):
+    return user_read(user)
+
+
+@router.patch("/me", response_model=UserRead)
+def update_me(data: MeUpdate, session: SessionDep, user: CurrentUser):
+    """Modifier son pseudo (nom affiché) et/ou sa photo de profil (avatar: null = retirer)."""
+    changes = data.model_dump(exclude_unset=True)
+    if "display_name" in changes:
+        if data.display_name is None or not data.display_name.strip():
+            raise HTTPException(422, "Le pseudo ne peut pas être vide")
+        user.display_name = data.display_name.strip()
+    if "avatar" in changes:
+        user.avatar = data.avatar
+    session.add(user)
+    session.commit()
+    session.refresh(user)
     return user_read(user)
 
 

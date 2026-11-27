@@ -13,6 +13,7 @@ class User(SQLModel, table=True):
     password_hash: str
     display_name: str
     color: str = "#6366f1"
+    avatar: Optional[str] = None  # photo de profil : data URL image (≈ 256 px, redimensionnée côté front)
 
 
 class Group(SQLModel, table=True):
