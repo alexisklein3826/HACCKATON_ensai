@@ -12,6 +12,8 @@ export type Theme = {
   hero: string; // dégradé de la page de connexion
   logo: { bg: [string, string]; stroke: [string, string, string]; border?: string };
   chart: { light: string; strong: string; grid: string };
+  // jauge « Suivi du planning » : dégradé de progression, objectif, états, piste, halo
+  gauge: { from: string; to: string; text: string; target: string; ahead: string; behind: string; critical: string; track: string; glow: boolean };
 };
 
 const SLATE: Scale = ["#f8fafc", "#f1f5f9", "#e2e8f0", "#cbd5e1", "#94a3b8", "#64748b", "#475569", "#334155", "#1e293b", "#0f172a"];
@@ -27,6 +29,7 @@ export const THEMES: Record<ThemeId, Theme> = {
     hero: "linear-gradient(135deg,#061a2e 0%,#0b2e47 50%,#0e4a63 100%)",
     logo: { bg: ["#0b1e33", "#0e3a52"], stroke: ["#67e8f9", "#22d3ee", "#0891b2"], border: "#155e75" },
     chart: { light: "#155e75", strong: "#22d3ee", grid: "#1e293b" },
+    gauge: { from: "#0891b2", to: "#22d3ee", text: "#67e8f9", target: "#fbbf24", ahead: "#34d399", behind: "#fbbf24", critical: "#fb7185", track: "#1e293b", glow: true },
   },
   lagune: {
     id: "lagune", name: "Lagune", desc: "Clair, bleu → sarcelle", dark: false,
@@ -35,6 +38,7 @@ export const THEMES: Record<ThemeId, Theme> = {
     hero: "linear-gradient(135deg,#075985 0%,#0369a1 45%,#0d9488 100%)",
     logo: { bg: ["#0369a1", "#14b8a6"], stroke: ["#ffffff", "#ccfbf1", "#99f6e4"] },
     chart: { light: "#bae6fd", strong: "#0284c7", grid: "#e2e8f0" },
+    gauge: { from: "#0369a1", to: "#14b8a6", text: "#0369a1", target: "#d97706", ahead: "#0d9488", behind: "#b45309", critical: "#e11d48", track: "#e2e8f0", glow: false },
   },
   estuaire: {
     id: "estuaire", name: "Estuaire", desc: "Marine & sable, éditorial", dark: false,
@@ -45,6 +49,7 @@ export const THEMES: Record<ThemeId, Theme> = {
     hero: "linear-gradient(135deg,#071426 0%,#0c2340 55%,#1e3a5f 100%)",
     logo: { bg: ["#0c2340", "#1e3a5f"], stroke: ["#f5d0a0", "#e9b872", "#c9954a"] },
     chart: { light: "#e9d5b5", strong: "#0c2340", grid: "#e7e1d6" },
+    gauge: { from: "#0c2340", to: "#5a77a3", text: "#0c2340", target: "#c9954a", ahead: "#2f7d6b", behind: "#a16207", critical: "#b91c1c", track: "#e7e1d6", glow: false },
   },
   foret: {
     id: "foret", name: "Forêt & rivière", desc: "Vert sapin, calme", dark: false,
@@ -55,6 +60,7 @@ export const THEMES: Record<ThemeId, Theme> = {
     hero: "linear-gradient(135deg,#022c22 0%,#064e3b 50%,#0f766e 100%)",
     logo: { bg: ["#064e3b", "#0f766e"], stroke: ["#ffffff", "#a7f3d0", "#6ee7b7"] },
     chart: { light: "#a7f3d0", strong: "#047857", grid: "#dcebe4" },
+    gauge: { from: "#065f46", to: "#34d399", text: "#047857", target: "#d97706", ahead: "#0e7490", behind: "#b45309", critical: "#dc2626", track: "#dcebe4", glow: false },
   },
   glacier: {
     id: "glacier", name: "Glacier", desc: "Très clair, minimaliste", dark: false,
@@ -65,6 +71,7 @@ export const THEMES: Record<ThemeId, Theme> = {
     hero: "linear-gradient(135deg,#0369a1 0%,#0ea5e9 60%,#7dd3fc 100%)",
     logo: { bg: ["#ffffff", "#f0f9ff"], stroke: ["#0369a1", "#0ea5e9", "#7dd3fc"], border: "#bae6fd" },
     chart: { light: "#bae6fd", strong: "#0ea5e9", grid: "#e0f2fe" },
+    gauge: { from: "#0369a1", to: "#7dd3fc", text: "#0369a1", target: "#f59e0b", ahead: "#059669", behind: "#d97706", critical: "#e11d48", track: "#e0f2fe", glow: false },
   },
 };
 
