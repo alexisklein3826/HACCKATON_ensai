@@ -41,3 +41,18 @@ export const colorOf = (e: CalEvent): string => SLOT[slotOf(e)].fallback;
 /** Libellé court à afficher dans la grille : la matière pour un cours importé, sinon le titre */
 export const labelOf = (e: CalEvent): string =>
   (e.subject && e.slot_type && ["cm", "td", "tp"].includes(e.slot_type) ? e.subject : e.title);
+
+const VOWELS = /[aeiouyàâäéèêëîïôöûü]+$/i;
+/** Abrège les mots longs (après le premier) d'un libellé trop long : « Questions macroéc. contemp. » */
+export function abbreviate(s: string, max = 24): string {
+  if (s.length <= max) return s;
+  return s.split(" ").map((w, i) => (i > 0 && w.length > 10 ? `${w.slice(0, 8).replace(VOWELS, "")}.` : w)).join(" ");
+}
+
+/** Libellé compact pour la grille (le titre complet reste dans l'infobulle et la fenêtre de détail) */
+export function shortOf(e: CalEvent): string {
+  const slot = slotOf(e);
+  if (slot === "groupe" && e.title.includes(" · ")) return abbreviate(e.title.split(" · ")[0], 30); // sans le nom du projet
+  if (slot === "revision") return abbreviate(e.subject ?? e.title.replace(/^[^·]*·\s*/, ""));
+  return abbreviate(labelOf(e));
+}

@@ -74,7 +74,8 @@
 .fc .fc-event { border-radius: 6px; border-width: 0; border-left-width: 3px; padding: 1px 3px; cursor: pointer; }
 .fc .fc-col-header-cell-cushion, .fc .fc-daygrid-day-number { text-transform: capitalize; font-weight: 600; color: rgb(var(--slate-600)); }
 .fc .fc-timegrid-slot-label-cushion { color: rgb(var(--slate-500)); }
-.fc .fc-timegrid-slot { height: 2.2em; }
+.fc .fc-timegrid-slot { height: 1.4em; }
+.fc .fc-timegrid-slot-minor { border-top-style: dotted; }
 
 
 /* Cartes d'événements de l'agenda : fond teinté à la couleur de la matière, liseré à gauche */
@@ -92,7 +93,7 @@
 .cf-hscroll .fc-timegrid-slot-label { pointer-events: auto; }
 
 /* Heures de sommeil (hors « heures ouvrées » = heures d’éveil du profil) */
-.fc { --fc-non-business-color: rgb(var(--slate-200) / 0.55); }
+.fc { --fc-non-business-color: rgb(var(--slate-200) / 0.35); }
 /* Réunion en attente de réponse : contour pointillé, plus discrète */
 .fc .cf-event.cf-pending { border-style: dashed; border-width: 1.5px 1.5px 1.5px 4px; opacity: 0.75; }
 

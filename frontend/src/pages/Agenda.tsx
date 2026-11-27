@@ -17,12 +17,12 @@ import { MeetingRsvp } from "../components/MeetingRsvp";
 import { SlotBadge } from "../components/SlotBadge";
 import { Button, Card, ErrorState, Modal, PageHeader } from "../components/ui";
 import { useI18n, type Lang } from "../i18n";
-import { CREATABLE, FILTERS, SLOT, colorOf, labelOf, slotOf } from "../lib/agenda";
+import { CREATABLE, FILTERS, SLOT, colorOf, labelOf, shortOf, slotOf } from "../lib/agenda";
 import { fmtDayLong, fmtTime, fromInputs, toDateInput, toLocalISO, toTimeInput } from "../lib/dates";
 
 const FC_LOCALES: Record<Lang, LocaleInput> = { fr: frLocale, en: enLocale, es: esLocale };
 const DMY = { day: "2-digit", month: "2-digit", year: "numeric" } as const;
-const DAY_W = 112; // largeur d'un jour en vue semaine sur mobile (px)
+const DAY_W = 128; // largeur d'un jour en vue semaine sur mobile (px)
 
 type Draft = {
   id?: number; title: string; date: string; start: string; end: string; slot: SlotType;
@@ -33,28 +33,44 @@ function EventCard({ arg }: { arg: EventContentArg }) {
   const e = arg.event.extendedProps.ev as CalEvent | undefined;
   if (!e) return null; // créneaux préférés (fond)
   const minutes = (new Date(e.end).getTime() - new Date(e.start).getTime()) / 60_000;
+  const label = shortOf(e);
+  const tip = `${labelOf(e)} · ${fmtTime(e.start)}–${fmtTime(e.end)}${e.location ? ` · ${e.location}` : ""}`;
   if (arg.view.type === "dayGridMonth") {
     return (
-      <div className="flex w-full min-w-0 items-center gap-1 px-1 text-[11px]">
+      <div className="flex w-full min-w-0 items-center gap-1 px-1 text-[11px]" title={tip}>
         <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: colorOf(e) }} />
         <span className="shrink-0 tabular-nums opacity-70">{fmtTime(e.start)}</span>
-        <span className="truncate font-medium">{labelOf(e)}</span>
+        <span className="truncate font-medium">{label}</span>
+      </div>
+    );
+  }
+  if (minutes < 45) {
+    return (
+      <div className="flex h-full min-w-0 items-center gap-1 overflow-hidden px-1.5 text-[11px] leading-tight" title={tip}>
+        <span className="shrink-0 tabular-nums opacity-70">{fmtTime(e.start)}</span>
+        <span className="truncate font-semibold">{label}</span>
       </div>
     );
   }
   return (
-    <div className="flex h-full min-w-0 flex-col overflow-hidden px-1 py-0.5 leading-tight">
-      <div className="flex min-w-0 items-start gap-1">
-        <span className="line-clamp-2 min-w-0 flex-1 text-[12px] font-semibold">{labelOf(e)}</span>
-        <SlotBadge e={e} />
+    <div className="flex h-full min-w-0 flex-col overflow-hidden px-1.5 py-1 leading-tight" title={tip}>
+      <div className="flex min-w-0 items-center gap-1">
+        <span className="truncate text-[10.5px] tabular-nums opacity-70">{fmtTime(e.start)}–{fmtTime(e.end)}</span>
+        <SlotBadge e={e} className="ml-auto" />
       </div>
-      {minutes >= 45 && (
-        <span className="mt-0.5 truncate text-[11px] opacity-75">
-          {fmtTime(e.start)}–{fmtTime(e.end)}{e.location ? ` · ${e.location}` : ""}
+      <span className={clsx("mt-0.5 min-w-0 break-words text-[12px] font-semibold", minutes >= 90 ? "line-clamp-3" : "line-clamp-2")}>{label}</span>
+      {minutes >= 60 && e.location && (
+        <span className="mt-auto flex min-w-0 items-center gap-0.5 pt-0.5 text-[10.5px] opacity-70">
+          <MapPin className="h-3 w-3 shrink-0" /><span className="truncate">{e.location}</span>
         </span>
       )}
     </div>
   );
+}
+
+const WEEKEND_KEY = "cf-agenda-weekend";
+function loadWeekend(): boolean | null {
+  try { const v = localStorage.getItem(WEEKEND_KEY); return v === null ? null : v === "1"; } catch { return null; }
 }
 
 export default function Agenda() {
@@ -116,6 +132,29 @@ export default function Agenda() {
   const visible = events.filter((e) =>
     e.rsvp !== "declined" && (!activeTypes || activeTypes.includes(slotOf(e))));
   const countFor = (types: SlotType[] | null) => events.filter((e) => !types || types.includes(slotOf(e))).length;
+
+  // Plage horaire : du 1er au dernier créneau de la période (au moins 8 h – 20 h, au plus jusqu'à 2 h du matin)
+  const [minTime, maxTime] = useMemo(() => {
+    let lo = 8, hi = 20;
+    visible.forEach((e) => {
+      const s = new Date(e.start), en = new Date(e.end);
+      const day = new Date(s.getFullYear(), s.getMonth(), s.getDate()).getTime();
+      lo = Math.min(lo, s.getHours());
+      hi = Math.max(hi, Math.ceil((en.getTime() - day) / 3_600_000) + 1);
+    });
+    const hms = (h: number) => `${String(h).padStart(2, "0")}:00:00`;
+    return [hms(lo), hms(Math.min(26, hi))];
+  }, [visible]);
+
+  // Week-end : choix mémorisé, sinon affiché seulement s'il y a des créneaux le samedi ou le dimanche
+  const [weekendPref, setWeekendPref] = useState<boolean | null>(loadWeekend);
+  const hasWeekend = visible.some((e) => [0, 6].includes(new Date(e.start).getDay()));
+  const showWeekend = weekendPref ?? hasWeekend;
+  const toggleWeekend = () => {
+    setWeekendPref(!showWeekend);
+    try { localStorage.setItem(WEEKEND_KEY, showWeekend ? "0" : "1"); } catch { /* stockage indisponible */ }
+  };
+  const loc = lang === "en" ? "en-GB" : lang;
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["events"] });
 
@@ -198,7 +237,7 @@ export default function Agenda() {
 
       {/* Filtres par type */}
       <div className="mb-3 flex flex-wrap items-center gap-1.5">
-        {FILTERS.map((f) => {
+        {FILTERS.filter((f) => !f.types || f.id === filter || countFor(f.types) > 0).map((f) => {
           const dot = f.types ? SLOT[f.types[0]].fallback : null;
           return (
             <button key={f.id} onClick={() => setFilter(f.id)}
@@ -210,6 +249,13 @@ export default function Agenda() {
             </button>
           );
         })}
+        {view === "timeGridWeek" && (
+          <button onClick={toggleWeekend} aria-pressed={showWeekend}
+            className={clsx("ml-auto rounded-full px-3 py-1.5 text-xs font-semibold ring-1 ring-inset transition",
+              showWeekend ? "bg-slate-800 text-white ring-slate-800" : "bg-surface text-slate-600 ring-slate-200 hover:bg-slate-100")}>
+            {t("agenda_weekend")}
+          </button>
+        )}
       </div>
 
       {/* Barre de navigation mobile (hors de la zone qui défile horizontalement) */}
@@ -247,13 +293,26 @@ export default function Agenda() {
             timeGridDay: { titleFormat: { weekday: "long", ...DMY }, dayHeaderFormat: { weekday: "long", ...DMY } },
           }}
           height={mobile ? "auto" : "74vh"}
-          slotMinTime="07:30:00"
-          slotMaxTime="26:00:00" /* jusqu'à 2 h du matin (créneaux après minuit = colonne de la veille) */
+          slotMinTime={minTime}
+          slotMaxTime={maxTime} /* jusqu'à 2 h du matin max (créneaux après minuit = colonne de la veille) */
+          slotDuration="00:30:00"
+          slotLabelInterval="01:00"
+          expandRows
+          slotEventOverlap={false}
+          weekends={showWeekend || view !== "timeGridWeek"}
+          dayHeaderContent={(arg) => arg.view.type !== "timeGridWeek" ? arg.text : (
+            <span className="flex flex-col items-center gap-0.5 py-0.5 leading-none">
+              <span className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
+                {arg.date.toLocaleDateString(loc, { weekday: "short" }).replace(".", "")}
+              </span>
+              <span className={clsx("flex h-7 min-w-7 items-center justify-center rounded-full px-1 text-base font-bold",
+                arg.isToday ? "bg-brand-600 text-onbrand" : "text-slate-800")}>{arg.date.getDate()}</span>
+            </span>
+          )}
           allDaySlot={false}
           businessHours={businessHours}
           scrollTime={profile?.exists ? hhmm(profile.wake_week, 60) + ":00" : "08:00:00"}
           nowIndicator
-          weekends
           selectable
           selectMirror
           select={onSelect}
@@ -273,11 +332,11 @@ export default function Agenda() {
               el.scrollLeft = idx >= 0 && idx < 7 ? idx * DAY_W : 0;
             });
           }}
-          events={[...prefBg, ...visible.map((e) => {
+          events={[...(view === "timeGridDay" ? prefBg : []), ...visible.map((e) => {
             const c = colorOf(e);
             return {
               id: String(e.id), start: e.start, end: e.end, title: labelOf(e),
-              backgroundColor: `${c}2e`, borderColor: c, textColor: "rgb(var(--slate-900))",
+              backgroundColor: `${c}38`, borderColor: c, textColor: "rgb(var(--slate-900))",
               extendedProps: { ev: e },
             };
           })]}
