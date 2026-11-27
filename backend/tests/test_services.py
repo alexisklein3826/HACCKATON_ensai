@@ -25,12 +25,32 @@ def test_free_slots_basic():
 def test_free_slots_min_duration_and_multi_day():
     busy = [(h(8), h(17, 30)), (h(8), h(12, day=1))]
     slots = free_slots(busy, h(0), h(23, day=1), timedelta(hours=1), 8, 18)
-    assert slots == [(h(12, day=1), h(18, day=1))]  # 17h30-18h trop court
+    # 17h30-18h trop court ; jour 1 : repas protégé 12h-12h45 (collé au cours)
+    assert slots == [(h(12, 45, day=1), h(18, day=1))]
 
 
 def test_free_slots_respects_range_start():
     slots = free_slots([], h(15, 20), h(17), timedelta(minutes=30), 8, 22)
     assert slots == [(h(15, 20), h(17))]
+
+
+def test_free_slots_protect_meals():
+    slots = free_slots([], h(0), h(23, 59), timedelta(minutes=30), 8, 22)
+    assert slots == [(h(8), h(12, 15)), (h(13), h(19)), (h(20), h(22))]
+    # sans protection : journée entière
+    assert free_slots([], h(0), h(23, 59), timedelta(minutes=30), 8, 22, protect_breaks=False) == [(h(8), h(22))]
+
+
+def test_meal_not_reserved_when_already_impossible():
+    busy = [(h(11), h(14)), (h(18), h(21, 30))]  # cours sur les deux fenêtres
+    slots = free_slots(busy, h(0), h(23, 59), timedelta(minutes=30), 8, 22)
+    assert slots == [(h(8), h(11)), (h(14), h(18)), (h(21, 30), h(22))]
+
+
+def test_meal_keeps_last_free_gap():
+    busy = [(h(11, 30), h(12, 30)), (h(13, 15), h(14))]  # seul trou midi : 12h30-13h15
+    slots = free_slots(busy, h(10), h(15), timedelta(minutes=15), 8, 22)
+    assert slots == [(h(10), h(11, 30)), (h(14), h(15))]
 
 
 def test_plan_balances_load_and_respects_deadline():

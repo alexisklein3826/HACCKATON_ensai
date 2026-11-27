@@ -51,7 +51,8 @@ def test_group_slots_meeting_project_files(client):
     slots = client.post(f"/api/groups/{g['id']}/slots", headers=a["h"], json={
         "start": (day + timedelta(hours=8)).isoformat(), "end": (day + timedelta(hours=18)).isoformat(),
         "duration_minutes": 60, "day_start_hour": 8, "day_end_hour": 18}).json()
-    assert [(s["start"][11:16], s["end"][11:16]) for s in slots] == [("08:00", "10:00"), ("12:00", "18:00")]
+    # 12h-12h45 : pause repas protégée
+    assert [(s["start"][11:16], s["end"][11:16]) for s in slots] == [("08:00", "10:00"), ("12:45", "18:00")]
 
     # réunion ajoutée dans les 2 agendas
     m = client.post(f"/api/groups/{g['id']}/meetings", headers=a["h"], json={

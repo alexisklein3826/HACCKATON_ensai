@@ -15,6 +15,48 @@ def merge_intervals(intervals: list[Interval]) -> list[Interval]:
     return merged
 
 
+# Pauses vitales protégées (repas, douche…) : (début fenêtre, fin fenêtre, durée, heure idéale).
+# Jamais affichées dans l'agenda : on retire simplement ce temps des créneaux proposés.
+BREAKS = [
+    (time(11, 30), time(14, 0), timedelta(minutes=45), time(12, 15)),  # midi
+    (time(18, 30), time(21, 30), timedelta(hours=1), time(19, 0)),     # soir
+]
+_MIN_LEFTOVER = timedelta(minutes=30)
+
+
+def break_reservations(busy: list[Interval], day) -> list[Interval]:
+    """Pour chaque pause du jour : si un trou assez long existe dans sa fenêtre, on y réserve
+    la durée (au plus près de l'heure idéale, collée à un bord si le reste serait inutilisable).
+    S'il n'y a déjà plus de trou suffisant (cours…), rien n'est réservé."""
+    busy = merge_intervals(busy)
+    out: list[Interval] = []
+    for w_start, w_end, dur, ideal in BREAKS:
+        ws, we, pref = (datetime.combine(day, t) for t in (w_start, w_end, ideal))
+        gaps, cursor = [], ws
+        for bs, be in busy:
+            if be <= cursor or bs >= we:
+                continue
+            if bs > cursor:
+                gaps.append((cursor, bs))
+            cursor = max(cursor, be)
+        if cursor < we:
+            gaps.append((cursor, we))
+        best = None
+        for gs, ge in gaps:
+            if ge - gs < dur:
+                continue
+            start = min(max(pref, gs), ge - dur)
+            if start - gs < _MIN_LEFTOVER:
+                start = gs
+            elif ge - (start + dur) < _MIN_LEFTOVER:
+                start = ge - dur
+            if best is None or abs(start - pref) < abs(best - pref):
+                best = start
+        if best is not None:
+            out.append((best, best + dur))
+    return out
+
+
 def free_slots(
     busy: list[Interval],
     range_start: datetime,
@@ -22,10 +64,19 @@ def free_slots(
     min_duration: timedelta,
     day_start_hour: int = 8,
     day_end_hour: int = 22,
+    protect_breaks: bool = True,
 ) -> list[Interval]:
     """Fenêtres libres (>= min_duration) dans [range_start, range_end], limitées
-    chaque jour à [day_start_hour, day_end_hour[. Résultat trié chronologiquement."""
+    chaque jour à [day_start_hour, day_end_hour[, hors pauses repas protégées.
+    Résultat trié chronologiquement."""
     busy = merge_intervals(busy)
+    if protect_breaks:
+        extra: list[Interval] = []
+        day = range_start.date()
+        while day <= range_end.date():
+            extra += break_reservations(busy, day)
+            day += timedelta(days=1)
+        busy = merge_intervals(busy + extra)
     result: list[Interval] = []
     day = range_start.date()
     while day <= range_end.date():

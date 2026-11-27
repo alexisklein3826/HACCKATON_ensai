@@ -29,3 +29,4 @@ Format : `- AAAA-MM-JJ HH:MM [pseudo] décision — raison`
 - 2026-11-27 [alexisklein3826] Salle 013 = CM (comme les amphis) ; au démarrage, les cours importés (.ics) sont reclassés selon les règles en vigueur (les créneaux saisis à la main ne bougent pas)
 - 2026-11-27 [alexisklein3826] Travail personnel : session focus (Pomodoro) retirée de l'interface ; liste des tâches affichée avant le formulaire d'ajout (API focus conservée côté backend, inutilisée)
 - 2026-11-27 17:38 [remiprtz] Mobile : vue semaine de l'agenda défilable horizontalement (112 px/jour, heures fixes à gauche, barre de nav dédiée) ; règle CSS globale .grid > * { min-width: 0 } pour éviter le dézoom ; sélecteurs langue/thème du login sous l'encoche
+- 2026-11-27 18:14 [remiprtz] Pauses protégées dans free_slots (créneaux communs + sessions du rétroplanning) : 45 min dans 11h30-14h et 1 h dans 18h30-21h30, rien affiché dans l'agenda ; ignorées si déjà impossibles (cours)
