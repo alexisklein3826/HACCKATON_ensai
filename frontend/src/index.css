@@ -95,3 +95,13 @@
 .fc { --fc-non-business-color: rgb(var(--slate-200) / 0.55); }
 /* Réunion en attente de réponse : contour pointillé, plus discrète */
 .fc .cf-event.cf-pending { border-style: dashed; border-width: 1.5px 1.5px 1.5px 4px; opacity: 0.75; }
+
+/* Impression du bilan : uniquement le contenu, fond blanc, sans ombres ni navigation */
+@media print {
+  aside, header, nav, [data-sonner-toaster] { display: none !important; }
+  main { padding: 0 !important; }
+  body, main { background: #fff !important; }
+  .shadow-card { box-shadow: none !important; }
+  .report .break-inside-avoid { break-inside: avoid; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

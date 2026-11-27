@@ -1,17 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { ArrowRight, Check, ClipboardList, ListChecks, Mail, Users } from "lucide-react";
+import { ArrowRight, Check, ClipboardList, GraduationCap, ListChecks, Mail, Users } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import { api, personalApi, surveyApi, type CalEvent, type PersonalTask } from "../api";
+import { api, examApi, personalApi, surveyApi, type CalEvent, type PersonalTask } from "../api";
 import { useAuth } from "../auth";
 import { RsvpButtons } from "../components/MeetingRsvp";
 import { AvatarStack, Card, EmptyState, ErrorState, MoreButton, Spinner } from "../components/ui";
 import { useI18n } from "../i18n";
 import { colorOf, labelOf } from "../lib/agenda";
 import { PERSO, PRIORITY } from "../lib/constants";
-import { addDays, fmtDate, fmtDay, fmtDayLong, fmtTime, sameDay, startOfDay, toLocalISO } from "../lib/dates";
+import { addDays, fmtDate, fmtDay, fmtDayLong, fmtH, fmtTime, sameDay, startOfDay, toLocalISO } from "../lib/dates";
 
 function EventRow({ e }: { e: CalEvent }) {
   return (
@@ -81,6 +81,7 @@ export default function Dashboard() {
       .filter((e) => e.kind === "reunion" && e.rsvp === "pending"),
   });
   const { data: personal = [], isLoading: loadingPerso } = useQuery({ queryKey: ["personal"], queryFn: personalApi.list });
+  const { data: exams = [] } = useQuery({ queryKey: ["exams"], queryFn: examApi.list });
 
   const complete = useMutation({
     mutationFn: (id: number) => personalApi.update(id, { done: true }),
@@ -203,6 +204,13 @@ export default function Dashboard() {
           </h2>
           <Link to="/travail" className="text-sm font-medium text-brand-600 hover:underline">{t("see_all")}</Link>
         </div>
+        {exams[0] && (
+          <Link to="/travail" className="mb-3 flex items-center gap-2 rounded-lg bg-teal-50 px-3 py-2 text-sm text-teal-800 hover:bg-teal-100">
+            <GraduationCap className="h-4 w-4 shrink-0" />
+            <span className="truncate">{t("next_exam", { subject: exams[0].subject, n: exams[0].days_left })}</span>
+            <span className="ml-auto shrink-0 text-xs">{t("exam_progress", { done: fmtH(exams[0].done_hours), total: fmtH(exams[0].prep_hours) })}</span>
+          </Link>
+        )}
         {loadingPerso ? <Spinner /> : todo.length ? (
           <div className="grid gap-x-8 lg:grid-cols-2">
             {todo.slice(0, morePerso ? 12 : 4).map((x) => (

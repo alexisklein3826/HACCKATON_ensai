@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -9,13 +10,16 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.db import init_db
-from app.routers import auth, chat, collab, events, files, groups, personal, profiles, projects, push
+from app.services.reminders import reminders_loop
+from app.routers import auth, chat, collab, events, exams, files, groups, personal, profiles, projects, push
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
+    task = asyncio.create_task(reminders_loop())  # rappels automatiques (toutes les 10 min)
     yield
+    task.cancel()
 
 
 app = FastAPI(title="Confluence API", version="0.1.0", lifespan=lifespan)
@@ -28,7 +32,7 @@ app.add_middleware(
 )
 
 for r in (auth.router, events.router, groups.router, projects.router, files.router, personal.router, profiles.router,
-          chat.router, push.router, collab.router):
+          chat.router, push.router, collab.router, exams.router):
     app.include_router(r, prefix="/api")
 
 

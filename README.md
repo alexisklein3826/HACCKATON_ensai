@@ -13,7 +13,9 @@ Les projets de groupe, c'est souvent : une personne qui fait tout, des deadlines
 - **Suivi du projet** : jauge réel vs attendu, équité des heures, charte du groupe, kanban.
 - **Collaboration** : commentaires de tâche avec `@mentions`, sondages, tchat par projet, fichiers partagés.
 - **Travail personnel** : devoirs, révisions, démarches, avec bouton « Planifier » dans l'agenda.
-- **Notifications** : centre de notifications, push (même appli fermée), mails ; connexion avec Google.
+- **Mode révisions** : un examen (date, difficulté) → séances de révision espacées posées automatiquement dans les créneaux libres, compte à rebours et progression.
+- **Activité & bilan** : fil « qui a fait quoi » par projet et bilan imprimable (heures prévues/faites par membre, répartition, décisions des sondages).
+- **Notifications & rappels** : centre de notifications, push (même appli fermée), mails ; rappels automatiques (tâche ou rendu dans 24 h, réunion dans 1 h, examen demain) ; connexion avec Google.
 - 3 langues (FR/EN/ES), 5 thèmes, installable sur téléphone (PWA).
 
 ## Lancer l'app (Windows)

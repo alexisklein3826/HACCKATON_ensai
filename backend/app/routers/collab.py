@@ -7,8 +7,9 @@ from app.models import (Event, Notification, Poll, PollOption, PollVote, Project
                         User)
 from app.routers.chat import _excerpt, _mentioned_ids
 from app.routers.projects import schedule_task, task_people, task_read
+from app.services.activity import log_activity
 from app.services.notify import dispatch
-from app.schemas import CommentIn, CommentOut, PeopleIn, PollIn, PollOptionOut, PollOut, TaskRead, VoteIn
+from app.schemas import ActivityOut, CommentIn, CommentOut, PeopleIn, ReportOut, ReportMember, ReportPoll, ReportTask, PollIn, PollOptionOut, PollOut, TaskRead, VoteIn
 
 router = APIRouter(tags=["collaboration"])
 
@@ -65,6 +66,7 @@ def add_comment(task_id: int, data: CommentIn, session: SessionDep, user: Curren
     mentioned = _mentioned_ids(body, members, user.id)
     _notify(session, mentioned, "task_mention", user, p, f"{t.title} — {body}", task_id=t.id)
     _notify(session, set(task_people(session, t)) - mentioned, "task_comment", user, p, f"{t.title} — {body}", task_id=t.id)
+    log_activity(session, p.id, user.id, "comment", t.title, t.id)
     session.commit()
     session.refresh(c)
     return CommentOut(id=c.id, task_id=t.id, author=user_read(user), body=c.body, created_at=c.created_at)
@@ -93,6 +95,7 @@ def join_task(task_id: int, session: SessionDep, user: CurrentUser):
         _notify(session, {t.assignee_id}, "task_join", user, p, t.title, task_id=t.id)
     session.flush()
     schedule_task(session, t, p)
+    log_activity(session, p.id, user.id, "task_people", f"join|{t.title}", t.id)
     session.commit()
     return task_read(session, t)
 
@@ -112,6 +115,7 @@ def leave_task(task_id: int, session: SessionDep, user: CurrentUser):
         session.add(t)
     session.flush()
     schedule_task(session, t, p)
+    log_activity(session, p.id, user.id, "task_people", f"leave|{t.title}", t.id)
     session.commit()
     return task_read(session, t)
 
@@ -135,6 +139,7 @@ def set_people(task_id: int, data: PeopleIn, session: SessionDep, user: CurrentU
     session.flush()
     _notify(session, set(ids) - before, "task_added", user, p, t.title, task_id=t.id)
     schedule_task(session, t, p)
+    log_activity(session, p.id, user.id, "task_people", f"set|{t.title}", t.id)
     session.commit()
     return task_read(session, t)
 
@@ -186,6 +191,7 @@ def create_poll(project_id: int, data: PollIn, session: SessionDep, user: Curren
     for i, label in enumerate(data.options):
         session.add(PollOption(poll_id=poll.id, label=label[:120], order=i))
     _notify(session, {m.id for m in group_members(session, p.group_id)}, "poll", user, p, poll.question, poll_id=poll.id)
+    log_activity(session, p.id, user.id, "poll_created", poll.question)
     session.commit()
     return _poll_out(session, poll, user)
 
@@ -224,6 +230,7 @@ def close_poll(poll_id: int, session: SessionDep, user: CurrentUser):
         raise HTTPException(403, "Seul l'auteur peut clore le sondage")
     poll.closed = True
     session.add(poll)
+    log_activity(session, poll.project_id, user.id, "poll_closed", poll.question)
     session.commit()
     return _poll_out(session, poll, user)
 
@@ -264,4 +271,58 @@ def purge_project_collab(session: Session, project_id: int) -> None:
     purge_tasks(session, [t.id for t in session.exec(select(Task).where(Task.project_id == project_id)).all()])
     for poll in session.exec(select(Poll).where(Poll.project_id == project_id)).all():
         _purge_poll(session, poll)
+    from app.models import Activity
+    for a in session.exec(select(Activity).where(Activity.project_id == project_id)).all():
+        session.delete(a)
     session.flush()
+
+
+# --- Activité & bilan -------------------------------------------------------------------------
+@router.get("/projects/{project_id}/activity", response_model=list[ActivityOut])
+def project_activity(project_id: int, session: SessionDep, user: CurrentUser, limit: int = 30):
+    from app.models import Activity
+
+    p = _project(session, project_id, user)
+    rows = session.exec(select(Activity).where(Activity.project_id == p.id)
+                        .order_by(Activity.id.desc()).limit(min(limit, 200))).all()
+    users: dict[int, User] = {}
+    return [ActivityOut(id=a.id, kind=a.kind, label=a.label, task_id=a.task_id, created_at=a.created_at,
+                        actor=user_read(users.setdefault(a.actor_id, session.get(User, a.actor_id))) if a.actor_id else None)
+            for a in rows]
+
+
+@router.get("/projects/{project_id}/report", response_model=ReportOut)
+def project_report(project_id: int, session: SessionDep, user: CurrentUser):
+    """Bilan : qui a fait quoi (heures prévues / faites au prorata des tâches partagées), décisions des sondages."""
+    from datetime import datetime
+
+    p = _project(session, project_id, user)
+    members = group_members(session, p.group_id)
+    tasks = session.exec(select(Task).where(Task.project_id == p.id).order_by(Task.order)).all()
+    people = {t.id: task_people(session, t) for t in tasks}
+    total = sum(t.est_hours for t in tasks)
+    done_total = sum(t.est_hours for t in tasks if t.status == "done")
+    comments: dict[int, int] = {}
+    if tasks:
+        for c in session.exec(select(TaskComment).where(TaskComment.task_id.in_([t.id for t in tasks]))).all():
+            comments[c.author_id] = comments.get(c.author_id, 0) + 1
+    out_members = []
+    for m in members:
+        mine = [t for t in tasks if m.id in people[t.id]]
+        share = lambda t: t.est_hours / len(people[t.id])  # noqa: E731
+        done = sum(share(t) for t in mine if t.status == "done")
+        out_members.append(ReportMember(
+            user=user_read(m), hours_planned=round(sum(share(t) for t in mine), 2), hours_done=round(done, 2),
+            share_done=round(done / done_total, 3) if done_total else 0.0, comments=comments.get(m.id, 0),
+            tasks=[ReportTask(title=t.title, status=t.status, hours=round(share(t), 2), shared=len(people[t.id]) > 1)
+                   for t in mine]))
+    polls = []
+    for poll in session.exec(select(Poll).where(Poll.project_id == p.id, Poll.closed == True)).all():  # noqa: E712
+        opts = session.exec(select(PollOption).where(PollOption.poll_id == poll.id)).all()
+        counts = {o.id: len(session.exec(select(PollVote).where(PollVote.option_id == o.id)).all()) for o in opts}
+        best = max(opts, key=lambda o: counts[o.id], default=None)
+        polls.append(ReportPoll(question=poll.question, winner=best.label if best and counts[best.id] else None,
+                                votes=sum(counts.values())))
+    return ReportOut(title=p.title, type=p.type, created_at=p.created_at, deadline=p.deadline,
+                     progress=round(done_total / total, 3) if total else 0.0, total_hours=total, done_hours=done_total,
+                     members=out_members, polls=polls, generated_at=datetime.now())

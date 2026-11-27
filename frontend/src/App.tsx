@@ -8,6 +8,7 @@ import GroupPage from "./pages/GroupPage";
 import Groups from "./pages/Groups";
 import Login from "./pages/Login";
 import ProjectPage from "./pages/ProjectPage";
+import ProjectReport from "./pages/ProjectReport";
 import PersonalWork from "./pages/PersonalWork";
 import Settings from "./pages/Settings";
 
@@ -31,6 +32,7 @@ export default function App() {
         <Route path="groupes" element={<Groups />} />
         <Route path="groupes/:groupId" element={<GroupPage />} />
         <Route path="projets/:projectId" element={<ProjectPage />} />
+        <Route path="projets/:projectId/bilan" element={<ProjectReport />} />
         <Route path="parametres" element={<Settings />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

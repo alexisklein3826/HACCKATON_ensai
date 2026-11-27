@@ -9,6 +9,7 @@ from app.models import (Event, Poll, PollOption, PollVote, Project, ProjectAnswe
                         UserProfile, not_declined)
 from app.routers.profiles import blocked_days, compute_charter, member_contexts, require_ready
 from app.schemas import (AlertOut, AssignIn, AssignOut, ProjectPlanIn, HealthOut, MemberHealth, MemberLoad, ProjectCreate, ProjectRead, ProjectType, SuggestedTask, TaskRead, TaskUpdate)
+from app.services.activity import log_activity
 from app.services.planner import assign_tasks, compute_load, place_sessions, plan_project, suggest_tasks
 from app.services.prefs import awake, chrono_rank, preferred, prefs_of
 
@@ -125,6 +126,7 @@ def create_project(group_id: int, data: ProjectCreate, session: SessionDep, user
         session.flush()
         add_members(session, task, t.get("members") or [])
         schedule_task(session, task, project)
+    log_activity(session, project.id, user.id, "project_created", project.title)
     session.commit()
     session.refresh(project)
     return project_read(session, project)
@@ -164,6 +166,8 @@ def update_task(task_id: int, data: TaskUpdate, session: SessionDep, user: Curre
     if "assignee_id" in changes and changes["assignee_id"] is not None:
         if changes["assignee_id"] not in {m.id for m in group_members(session, project.group_id)}:
             raise HTTPException(422, "Assigné hors du groupe")
+    if "status" in changes and changes["status"] != task.status:
+        log_activity(session, project.id, user.id, "task_status", f"{changes['status']}|{task.title}", task.id)
     reschedule = ("assignee_id" in changes and changes["assignee_id"] != task.assignee_id) or (
         "status" in changes and (changes["status"] == "done") != (task.status == "done"))
     for k, v in changes.items():
@@ -304,6 +308,7 @@ def plan_project_tasks(project_id: int, data: ProjectPlanIn, session: SessionDep
     session.flush()
     for task in tasks:
         schedule_task(session, task, p)
+    log_activity(session, p.id, user.id, "plan", str(len(tasks)))
     session.commit()
     session.refresh(p)
     return project_read(session, p)

@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { AlertTriangle, ArrowLeft, ChevronLeft, ChevronRight, Clock, MessageCircle, MessagesSquare, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ChevronLeft, ChevronRight, Clock, FileBarChart, MessageCircle, MessagesSquare, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
 import { api, collabApi, type Alert, type Group, type Task, type TaskStatus } from "../api";
+import ActivityFeed from "../components/ActivityFeed";
 import PollsPanel from "../components/PollsPanel";
 import ProjectSurveyPanel from "../components/ProjectSurveyPanel";
 import PeoplePicker from "../components/PeoplePicker";
@@ -129,7 +130,12 @@ export default function ProjectPage() {
       <PageHeader
         title={project.title}
         subtitle={`${ty.emoji} ${t("project_sub", { type: t(ty.label), date: fmtDate(project.deadline), left })}`}
-        actions={canDelete ? <Button variant="ghost" className="text-rose-600 hover:bg-rose-50" onClick={() => setConfirmDelete(true)}><Trash2 className="h-4 w-4" /> {t("delete")}</Button> : undefined}
+        actions={<>
+          {project.status !== "draft" && (
+            <Button variant="secondary" onClick={() => navigate(`/projets/${project.id}/bilan`)}><FileBarChart className="h-4 w-4" /> {t("report_btn")}</Button>
+          )}
+          {canDelete && <Button variant="ghost" className="text-rose-600 hover:bg-rose-50" onClick={() => setConfirmDelete(true)}><Trash2 className="h-4 w-4" /> {t("delete")}</Button>}
+        </>}
       />
 
       {user && <ProjectSurveyPanel project={project} group={group} me={user.id} />}
@@ -203,6 +209,8 @@ export default function ProjectPage() {
           );
         })}
       </div>
+
+      {project.status !== "draft" && <ActivityFeed projectId={project.id} onOpenTask={openTask} />}
 
       <Link to={`/groupes/${group.id}?tab=discussion&projet=${project.id}`}
         className="mt-8 flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 p-4 text-sm font-semibold text-brand-600 hover:bg-slate-100">

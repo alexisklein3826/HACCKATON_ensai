@@ -13,7 +13,7 @@ router = APIRouter(prefix="/events", tags=["agenda"])
 
 MAX_ICS_BYTES = 5 * 1024 * 1024
 # type de créneau -> kind historique (utilisé par les créneaux communs, le tableau de bord…)
-SLOT_TO_KIND = {"cm": "cours", "td": "cours", "tp": "cours", "perso": "perso", "sport": "perso", "groupe": "tache",
+SLOT_TO_KIND = {"cm": "cours", "td": "cours", "tp": "cours", "perso": "perso", "sport": "perso", "revision": "perso", "groupe": "tache",
                 "reunion": "reunion", "autre": "perso"}
 KIND_TO_SLOT = {"cours": "td", "perso": "perso", "tache": "groupe", "reunion": "reunion"}
 

@@ -174,3 +174,17 @@ Poll       { id, project_id, author, question, multiple, closed, options: [{id, 
 
 Quitter un groupe (`DELETE /groups/{id}/leave`) : on est retiré de ses tâches (le co-équipier suivant prend le relais), ses
 sessions et réunions futures du groupe sont supprimées ; si on était propriétaire, le membre le plus ancien le devient.
+
+## Révisions, activité, bilan, rappels
+
+| Méthode | Route | Corps | Réponse |
+|---|---|---|---|
+| GET | `/exams` | — | mes examens à venir : `{id, subject, title, date, difficulty, prep_hours, planned_hours, done_hours, days_left, sessions, next_session}` |
+| POST | `/exams` | `{subject, title?, date, difficulty 1..3, prep_hours?}` | 201 ; heures par défaut 4/8/12 selon la difficulté ; pose des séances `slot_type="revision"` (uid `exam-{id}`) espacées 20/30/50 %, jamais le jour J, 1 h 30 max |
+| POST | `/exams/{id}/reschedule` | — | replanifie les séances futures (heures restantes) |
+| DELETE | `/exams/{id}` | — | 204 ; séances futures supprimées, passées gardées |
+| GET | `/projects/{id}/activity?limit=30` | — | `[{id, kind, actor, label, task_id, created_at}]` ; kind : `task_status` (label `statut\|titre`), `task_people` (`join\|leave\|set` + titre), `comment`, `poll_created`, `poll_closed`, `plan`, `project_created` |
+| GET | `/projects/{id}/report` | — | bilan : `{title, type, created_at, deadline, progress, total_hours, done_hours, members[{user, hours_planned, hours_done, share_done, comments, tasks[{title, status, hours, shared}]}], polls[{question, winner, votes}], generated_at}` (heures au prorata des tâches partagées) |
+
+Rappels automatiques (boucle de fond toutes les 10 min, `GP_REMINDERS=0` pour couper) : notifications `reminder_task` (tâche < 24 h),
+`reminder_project` (rendu < 24 h), `reminder_meeting` (réunion < 1 h), `reminder_exam` (examen < 24 h) + push + mail, une seule fois (table `reminders_sent`).

@@ -370,3 +370,23 @@ def place_sessions(
                         used_days.add(ws.date())
                         break
     return sorted(sessions)
+
+
+
+def plan_revisions(hours: float, start: datetime, exam_date: datetime, busy: list[Interval], **prefs) -> list[Interval]:
+    """Répétition espacée : 20 % des heures sur les premiers 40 % du temps, 30 % sur les 35 % suivants,
+    50 % sur la dernière ligne droite. Jamais le jour de l'examen ; sessions de 1 h 30 max.
+    Les heures non placées dans une phase sont reportées sur la suivante."""
+    end = datetime.combine(exam_date.date(), time(0))  # la veille au soir au plus tard
+    if end <= start or hours <= 0:
+        return []
+    span = end - start
+    sessions: list[Interval] = []
+    leftover = 0.0
+    for a, b, share in ((0.0, 0.4, 0.2), (0.4, 0.75, 0.3), (0.75, 1.0, 0.5)):
+        want = hours * share + leftover
+        got = place_sessions(want, start + span * a, start + span * b, busy + sessions,
+                             max_chunk=timedelta(minutes=90), **prefs)
+        leftover = max(0.0, want - sum((e - s).total_seconds() / 3600 for s, e in got))
+        sessions += got
+    return sorted(sessions)

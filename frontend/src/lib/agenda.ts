@@ -15,6 +15,7 @@ export const SLOT: Record<SlotType, { badge: Key; long: Key; fallback: string }>
   groupe: { badge: "slot_groupe", long: "slot_groupe_long", fallback: "#eab308" },
   reunion: { badge: "slot_reunion", long: "slot_reunion_long", fallback: "#ec4899" },
   autre: { badge: "slot_autre", long: "slot_autre_long", fallback: "#94a3b8" },
+  revision: { badge: "slot_revision", long: "slot_revision_long", fallback: "#14b8a6" }, // sarcelle : séances de révision d'un examen
 };
 
 /** Types proposés dans le formulaire de création */
@@ -25,7 +26,7 @@ export const FILTERS: { id: string; label: Key; types: SlotType[] | null }[] = [
   { id: "all", label: "filter_all_types", types: null },
   { id: "cm", label: "slot_cm", types: ["cm"] },
   { id: "tdtp", label: "filter_tdtp", types: ["td", "tp"] },
-  { id: "perso", label: "filter_perso", types: ["perso"] },
+  { id: "perso", label: "filter_perso", types: ["perso", "revision"] },
   { id: "sport", label: "slot_sport", types: ["sport"] },
   { id: "groupe", label: "slot_groupe_long", types: ["groupe"] },
   { id: "reunion", label: "filter_reunions", types: ["reunion"] },

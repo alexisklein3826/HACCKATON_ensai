@@ -8,7 +8,7 @@ EventKind = Literal["cours", "perso", "reunion", "tache"]
 ProjectType = Literal["rapport", "oral", "code", "mixte"]
 Skill = Literal["code", "stats", "redaction", "oral", "biblio", "forme", "orga"]
 Period = Literal["matin", "aprem", "soir"]
-SlotType = Literal["cm", "td", "tp", "perso", "sport", "groupe", "reunion", "autre"]
+SlotType = Literal["cm", "td", "tp", "perso", "sport", "groupe", "reunion", "autre", "revision"]
 Color = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
 TaskStatus = Literal["todo", "doing", "done"]
 
@@ -582,3 +582,71 @@ class PollOut(BaseModel):
     my_votes: list[int]
     voters_count: int
     members_count: int
+
+
+# --- Révisions -------------------------------------------------------------------------------
+class ExamIn(BaseModel):
+    subject: str = Field(min_length=1, max_length=80)
+    title: Optional[str] = Field(default=None, max_length=120)
+    date: datetime
+    difficulty: int = Field(default=2, ge=1, le=3)
+    prep_hours: Optional[float] = Field(default=None, gt=0, le=100)
+
+
+class ExamOut(BaseModel):
+    id: int
+    subject: str
+    title: str
+    date: datetime
+    difficulty: int
+    prep_hours: float
+    planned_hours: float
+    done_hours: float
+    days_left: int
+    sessions: int
+    next_session: Optional[datetime]
+
+
+# --- Activité & bilan ---------------------------------------------------------------------------
+class ActivityOut(BaseModel):
+    id: int
+    kind: str
+    actor: Optional[UserRead]
+    label: str
+    task_id: Optional[int]
+    created_at: datetime
+
+
+class ReportTask(BaseModel):
+    title: str
+    status: str
+    hours: float  # part de cette personne (tâche partagée = au prorata)
+    shared: bool
+
+
+class ReportMember(BaseModel):
+    user: UserRead
+    hours_planned: float
+    hours_done: float
+    share_done: float  # part du travail terminé de l'équipe (0..1)
+    comments: int
+    tasks: list[ReportTask]
+
+
+class ReportPoll(BaseModel):
+    question: str
+    winner: Optional[str]
+    votes: int
+
+
+class ReportOut(BaseModel):
+    title: str
+    type: str
+    created_at: datetime
+    deadline: datetime
+    progress: float
+    total_hours: float
+    done_hours: float
+    members: list[ReportMember]
+    polls: list[ReportPoll]
+    generated_at: datetime

@@ -258,3 +258,35 @@ class PollVote(SQLModel, table=True):
     option_id: int = Field(foreign_key="poll_options.id", primary_key=True)
     user_id: int = Field(foreign_key="users.id", primary_key=True)
     poll_id: int = Field(foreign_key="polls.id", index=True)
+
+
+class Exam(SQLModel, table=True):
+    """Examen à réviser : des sessions « révision » sont posées dans l'agenda (uid = exam-<id>)."""
+    __tablename__ = "exams"
+    id: Optional[int] = Field(default=None, primary_key=True)
+    owner_id: int = Field(foreign_key="users.id", index=True)
+    subject: str
+    title: str = ""
+    date: datetime
+    difficulty: int = 2  # 1 facile | 2 moyen | 3 difficile
+    prep_hours: float = 8.0
+    created_at: datetime = Field(default_factory=datetime.now)
+
+
+class Activity(SQLModel, table=True):
+    """Fil d'activité d'un projet (qui a fait quoi)."""
+    __tablename__ = "activities"
+    id: Optional[int] = Field(default=None, primary_key=True)
+    project_id: int = Field(foreign_key="projects.id", index=True)
+    actor_id: Optional[int] = Field(default=None, foreign_key="users.id")
+    kind: str
+    label: str = ""
+    task_id: Optional[int] = None  # pas de clé étrangère : l'historique survit à la suppression de la tâche
+    created_at: datetime = Field(default_factory=datetime.now, index=True)
+
+
+class ReminderSent(SQLModel, table=True):
+    """Rappels déjà envoyés (clé unique : jamais de doublon)."""
+    __tablename__ = "reminders_sent"
+    key: str = Field(primary_key=True)
+    sent_at: datetime = Field(default_factory=datetime.now)

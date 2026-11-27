@@ -146,7 +146,7 @@ def seed_personal(s: Session, users: dict[str, User], now: datetime) -> int:
 
 def seed_collab(s: Session, p, tasks, users: dict, now: datetime) -> None:
     """Collaboration de démo : une tâche à deux, des commentaires avec mention, un sondage en cours, le tchat."""
-    from app.models import Channel, Message, Poll, PollOption, PollVote, TaskComment, TaskMember
+    from app.models import Activity, Channel, Message, Poll, PollOption, PollVote, TaskComment, TaskMember
     from app.routers.projects import schedule_task
 
     a, r, m = users["alexis"], users["remi"], users["marius"]
@@ -184,7 +184,71 @@ def seed_collab(s: Session, p, tasks, users: dict, now: datetime) -> None:
         (a, 2, "Nickel ! Pensez à voter pour la répétition 📊"),
     ]:
         s.add(Message(channel_id=c.id, author_id=who.id, body=body, created_at=now - timedelta(hours=hours)))
+    # Sondage clos (décision visible dans le bilan)
+    closed = Poll(project_id=p.id, author_id=m.id, question="Quel outil pour les graphiques ?", closed=True,
+                  created_at=now - timedelta(days=4))
+    s.add(closed)
+    s.flush()
+    copts = [PollOption(poll_id=closed.id, label=label, order=i) for i, label in enumerate(["R (ggplot2)", "Excel", "Python"])]
+    s.add_all(copts)
+    s.flush()
+    for who, k in ((a, 0), (r, 0), (m, 2)):
+        s.add(PollVote(option_id=copts[k].id, user_id=who.id, poll_id=closed.id))
+    # Fil d'activité (chronologique)
+    acts = [(now - timedelta(days=7), a, "project_created", p.title, None),
+            (now - timedelta(days=7) + timedelta(minutes=5), a, "plan", str(len(tasks)), None),
+            (now - timedelta(days=5), a, "task_people", f"set|{slides.title}", slides.id),
+            (now - timedelta(days=4), m, "poll_created", closed.question, None),
+            (now - timedelta(days=3), m, "poll_closed", closed.question, None),
+            (now - timedelta(hours=20), r, "comment", doing.title, doing.id),
+            (now - timedelta(hours=18), m, "comment", doing.title, doing.id),
+            (now - timedelta(hours=6), a, "poll_created", poll.question, None)]
+    by_id = {u.id: u for u in users.values()}
+    for t in tasks:
+        who = by_id.get(t.assignee_id, a)
+        if t.status == "done":
+            acts.append((min(t.due, now - timedelta(days=1)) - timedelta(hours=3), who, "task_status", f"done|{t.title}", t.id))
+        elif t.status == "doing":
+            acts.append((now - timedelta(hours=26), who, "task_status", f"doing|{t.title}", t.id))
+    for at, who, kind, label, tid in sorted(acts, key=lambda x: x[0]):
+        s.add(Activity(project_id=p.id, actor_id=who.id, kind=kind, label=label[:200], task_id=tid, created_at=at))
     s.commit()
+
+
+EXAM_SUBJECTS = [("Optimisation et méthodes numériques", "Régression linéaire"),
+                 ("Compléments de probabilité", "Statistique avec R"),
+                 ("Introduction aux tests statistiques", "Optimisation et méthodes numériques")]
+
+
+def seed_exams(s: Session, users: dict[str, User], now: datetime) -> int:
+    """2 examens par compte (matières les plus présentes dans son emploi du temps) + révisions espacées."""
+    from app.models import Exam
+    from app.routers.exams import schedule_exam
+
+    n = 0
+    for i, u in enumerate(users.values()):
+        mine = {e.subject for e in s.exec(select(Event).where(Event.owner_id == u.id, Event.kind == "cours")) if e.subject}
+        picks = [x for x in EXAM_SUBJECTS[i % len(EXAM_SUBJECTS)] if x in mine] or ["Probabilités", "Statistique"]
+        if len(picks) == 1:
+            picks.append("Statistique")
+        for (days, hour, diff, past), subject in zip([(6, 9, 2, True), (13, 14, 3, False)], picks):
+            d = (now + timedelta(days=days)).date()
+            while d.weekday() >= 5:
+                d += timedelta(days=1)
+            exam = Exam(owner_id=u.id, subject=subject, title="Partiel", date=datetime.combine(d, time(hour)),
+                        difficulty=diff, prep_hours={2: 8.0, 3: 12.0}[diff])
+            s.add(exam)
+            s.flush()
+            if past:  # déjà 2 h 30 de révisées : la jauge démarre
+                for back, h0, mins in ((2, 20, 90), (1, 19, 60)):
+                    st = datetime.combine((now - timedelta(days=back)).date(), time(h0))
+                    s.add(Event(owner_id=u.id, title=f"Révisions · {subject}", start=st, end=st + timedelta(minutes=mins),
+                                kind="perso", slot_type="revision", subject=subject, uid=f"exam-{exam.id}"))
+                s.flush()
+            schedule_exam(s, exam)
+            n += 1
+    s.commit()
+    return n
 
 
 def common_slot(s: Session, user_ids: list[int], start: datetime, end: datetime, minutes: int = 60):
@@ -278,6 +342,7 @@ def main() -> None:
         print(f"  Groupe « {g.name} » (code {g.invite_code}) : {len(tasks)} tâches, 2 réunions, {len(FILES)} fichiers,"
               " 1 sondage, commentaires et messages")
         print(f"  {seed_personal(s, users, now)} tâches de travail personnel")
+        print(f"  {seed_exams(s, users, now)} examens avec sessions de révision")
 
     print(f"Base prête. Comptes : {', '.join(t[0] for t in TEAM)} — mot de passe : {PASSWORD}")
 

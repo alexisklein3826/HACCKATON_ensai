@@ -4,6 +4,7 @@ import { ArrowDownUp, CalendarPlus, Check, CheckCircle2, Clock, ListChecks, Plus
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { personalApi, surveyApi, type PersonalTask, type Priority } from "../api";
+import ExamsSection from "../components/ExamsSection";
 import { Button, Card, EmptyState, ErrorState, PageHeader, ProgressBar, Spinner } from "../components/ui";
 import { useI18n } from "../i18n";
 import { PERSO, PRIORITY, SUBJECT_PRESETS } from "../lib/constants";
@@ -104,6 +105,8 @@ export default function PersonalWork() {
   return (
     <>
       <PageHeader title={t("nav_personal")} subtitle={t("personal_sub")} />
+
+      <ExamsSection />
 
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
         <Stat icon={<ListChecks className="h-5 w-5" />} value={todo.length} label={t("stat_todo")} tone="bg-brand-50 text-brand-600" />

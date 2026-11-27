@@ -13,7 +13,7 @@ export type CalEvent = {
 };
 export type Rsvp = "pending" | "accepted" | "declined";
 export type Attendee = { user_id: number; display_name: string; color: string; rsvp: Rsvp | null };
-export type SlotType = "cm" | "td" | "tp" | "perso" | "sport" | "groupe" | "reunion" | "autre";
+export type SlotType = "cm" | "td" | "tp" | "perso" | "sport" | "groupe" | "reunion" | "autre" | "revision";
 export type Group = { id: number; name: string; invite_code: string; created_by: number; members: User[] };
 export type Slot = { start: string; end: string; ideal?: boolean };
 export type ProjectType = "rapport" | "oral" | "code" | "mixte";
@@ -243,7 +243,8 @@ export type ChatMessage = {
   deleted: boolean; pinned: boolean; pinned_by: string | null;
   reply_to: { id: number; author: string; excerpt: string } | null; mentions_me: boolean;
 };
-export type NotificationKind = "mention" | "reply" | "pin" | "channel" | "meeting" | "task_mention" | "task_comment" | "task_join" | "task_added" | "poll";
+export type NotificationKind = "mention" | "reply" | "pin" | "channel" | "meeting" | "task_mention" | "task_comment" | "task_join" | "task_added" | "poll"
+  | "reminder_task" | "reminder_project" | "reminder_meeting" | "reminder_exam";
 export type AppNotification = {
   id: number; kind: NotificationKind; actor: User | null; project_id: number | null; project_title: string | null; group_id: number | null;
   channel_id: number | null; channel_name: string | null; message_id: number | null; excerpt: string;
@@ -295,4 +296,33 @@ export const collabApi = {
   vote: (pollId: number, optionIds: number[]) => request<Poll>(`/polls/${pollId}/vote`, { body: { option_ids: optionIds } }),
   closePoll: (pollId: number) => request<Poll>(`/polls/${pollId}/close`, { method: "POST" }),
   deletePoll: (pollId: number) => request<void>(`/polls/${pollId}`, { method: "DELETE" }),
+};
+
+// --- Révisions, activité et bilan ---------------------------------------------------------
+export type Exam = {
+  id: number; subject: string; title: string; date: string; difficulty: number; prep_hours: number;
+  planned_hours: number; done_hours: number; days_left: number; sessions: number; next_session: string | null;
+};
+export const examApi = {
+  list: () => request<Exam[]>("/exams"),
+  create: (e: { subject: string; title?: string; date: string; difficulty: number; prep_hours?: number | null }) =>
+    request<Exam>("/exams", { body: e }),
+  reschedule: (id: number) => request<Exam>(`/exams/${id}/reschedule`, { method: "POST" }),
+  remove: (id: number) => request<void>(`/exams/${id}`, { method: "DELETE" }),
+};
+
+export type Activity = {
+  id: number; kind: "task_status" | "task_people" | "comment" | "poll_created" | "poll_closed" | "plan" | "project_created";
+  actor: User | null; label: string; task_id: number | null; created_at: string;
+};
+export type ProjectReportData = {
+  title: string; type: string; created_at: string; deadline: string; progress: number; total_hours: number; done_hours: number;
+  members: { user: User; hours_planned: number; hours_done: number; share_done: number; comments: number;
+    tasks: { title: string; status: TaskStatus; hours: number; shared: boolean }[] }[];
+  polls: { question: string; winner: string | null; votes: number }[];
+  generated_at: string;
+};
+export const reportApi = {
+  activity: (projectId: number, limit = 30) => request<Activity[]>(`/projects/${projectId}/activity${qs({ limit: String(limit) })}`),
+  report: (projectId: number) => request<ProjectReportData>(`/projects/${projectId}/report`),
 };
