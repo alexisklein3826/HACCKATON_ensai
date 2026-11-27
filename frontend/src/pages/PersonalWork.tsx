@@ -4,7 +4,7 @@ import { ArrowDownUp, CalendarPlus, Check, CheckCircle2, Clock, ListChecks, Plus
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { personalApi, surveyApi, type PersonalTask, type Priority } from "../api";
-import { Button, Card, EmptyState, PageHeader, ProgressBar, Spinner } from "../components/ui";
+import { Button, Card, EmptyState, ErrorState, PageHeader, ProgressBar, Spinner } from "../components/ui";
 import { useI18n } from "../i18n";
 import { PERSO, PRIORITY, SUBJECT_PRESETS } from "../lib/constants";
 import { addDays, fmtDate, fmtH, fmtMinutes, fmtTime, fromInputs, parseDuration, sameDay, startOfWeek, toDateInput, toLocalISO } from "../lib/dates";
@@ -27,7 +27,7 @@ function Stat({ icon, value, label, tone }: { icon: ReactNode; value: string | n
 export default function PersonalWork() {
   const qc = useQueryClient();
   const { t, tErr } = useI18n();
-  const { data: tasks = [], isLoading } = useQuery({ queryKey: ["personal"], queryFn: personalApi.list });
+  const { data: tasks = [], isLoading, error, refetch } = useQuery({ queryKey: ["personal"], queryFn: personalApi.list });
 
   // Formulaire d'ajout rapide
   const [title, setTitle] = useState("");
@@ -146,7 +146,7 @@ export default function PersonalWork() {
         </div>
 
         {/* Liste des tâches */}
-        {isLoading ? <Spinner /> : !visible.length ? (
+        {error ? <ErrorState error={error} onRetry={refetch} /> : isLoading ? <Spinner /> : !visible.length ? (
           <EmptyState icon={<ListChecks className="h-10 w-10" />} title={t("no_tasks_title")}>{t("no_tasks_text")}</EmptyState>
         ) : (
           <Card className="divide-y divide-slate-100">

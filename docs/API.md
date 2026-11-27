@@ -62,14 +62,13 @@ Alert       { code: "late"|"unassigned"|"overloaded"|"underloaded"|"behind", par
 | Méthode | Route | Corps | Réponse |
 |---|---|---|---|
 | GET | `/groups/{id}/projects` | — | `Project[]` |
-| POST | `/groups/{id}/projects/plan-preview` | `{title, deadline, type, total_hours?, lang?: "fr"|"en"|"es"}` | `{tasks: PlannedTask[], load: [{user_id, display_name, hours}]}` — **rien n'est enregistré** |
-| POST | `/groups/{id}/projects` | `{title, deadline, type, tasks: PlannedTask[]}` | 201 `Project` — crée les tâches + sessions de travail (`kind=tache`) dans les agendas |
+| POST | `/groups/{id}/projects` | `{title, deadline, type, status: "draft", tasks?: TaskDraft[]}` | 201 `Project` en brouillon (création « active » directe refusée si > 1 membre) |
 | GET | `/projects/{id}` | — | `Project` |
-| DELETE | `/projects/{id}` | — | 204 |
+| DELETE | `/projects/{id}` | — | 204 — réservé au créateur du projet ou au propriétaire du groupe (sinon 403) |
 | PATCH | `/tasks/{id}` | `{status?, assignee_id?, title?}` | `Task` (réassigner/terminer → sessions d'agenda recalculées) |
-| GET | `/projects/{id}/health` | — | `Health` (météo + équité) |
+| GET | `/projects/{id}/health` | — | `Health` (suivi du planning + équité) |
 
-Flux front du rétroplanning : formulaire → `plan-preview` → tableau avec un **select de membre par tâche** (charge par membre recalculée côté front) → « Valider le planning » → `POST /projects`.
+Flux du rétroplanning : création du projet en brouillon → chaque membre remplit profil + questionnaire du projet → éditeur de tâches (suggestions, répartition automatique facultative, plusieurs personnes par tâche) → `POST /projects/{id}/plan`.
 
 ## Fichiers
 | Méthode | Route | Corps | Réponse |
@@ -77,12 +76,12 @@ Flux front du rétroplanning : formulaire → `plan-preview` → tableau avec un
 | GET | `/groups/{id}/files?subject=&q=` | — | `FileItem[]` (récents d'abord) |
 | POST | `/groups/{id}/files` | multipart `file`, `subject` | 201 `FileItem` (25 Mo max) |
 | GET | `/files/{id}/download` | — | binaire (fetch avec header → blob) |
-| DELETE | `/files/{id}` | — | 204 |
+| DELETE | `/files/{id}` | — | 204 — réservé à l'auteur ou au propriétaire du groupe (sinon 403) |
 
 ## Travail personnel (privé : seul le propriétaire voit ses tâches)
 ```ts
-PersonalTask { id, title, subject, due, est_minutes, priority, done, done_at|null, focus_minutes, created_at }
-             // priority: "low" | "medium" | "high" ; focus_minutes = temps cumulé en sessions Pomodoro
+PersonalTask { id, title, subject, due, est_minutes, priority, done, done_at|null, created_at }
+             // priority: "low" | "medium" | "high"
 ```
 | Méthode | Route | Corps | Réponse |
 |---|---|---|---|
@@ -90,7 +89,6 @@ PersonalTask { id, title, subject, due, est_minutes, priority, done, done_at|nul
 | POST | `/personal-tasks` | `{title, subject, due, est_minutes(5..1440), priority}` | 201 `PersonalTask` |
 | PATCH | `/personal-tasks/{id}` | champs partiels + `done` (met à jour `done_at`) | `PersonalTask` |
 | DELETE | `/personal-tasks/{id}` | — | 204 |
-| POST | `/personal-tasks/{id}/focus` | `{minutes(1..180)}` | `PersonalTask` (ajoute une session Pomodoro) |
 
 ## Questionnaires & tâches à la main
 ```ts
@@ -113,7 +111,6 @@ TaskDraft { title, phase?, skill?, est_hours, assignee_id?, start?, due?, order?
 | GET | `/groups/{id}/projects/suggestions?type=&lang=` | — | tâches du gabarit (titre, phase, compétence, heures) |
 | POST | `/groups/{id}/projects/assign` | `{deadline, tasks: TaskDraft[]}` | tâches complétées (responsable + dates + `reasons`), rien n'est enregistré |
 | POST | `/groups/{id}/projects` | `{title, deadline, type, tasks: TaskDraft[], status: "draft"|"active"}` | `draft` : tâches sans sessions ; `active` : répartition + sessions |
-| POST | `/projects/{id}/activate` | — | « Répartir et valider » — 409 tant que tout le groupe n'a pas répondu |
 | POST | `/projects/{id}/plan` | `{tasks: TaskDraft[]}` | rétroplanning d'un brouillon (409 si quelqu'un n'a pas rempli profil + questionnaire) |
 | POST | `/personal-tasks/{id}/schedule` | — | sessions posées dans l'agenda (sommeil / préférences respectés) |
 
@@ -157,3 +154,23 @@ Le compte (`/auth/me`, login, register) renvoie `MeRead` = `User` + `{email|null
 | POST | `/push/unsubscribe` | `{endpoint}` | 204 |
 | POST | `/push/test` | — | `{sent}` |
 Envois hors appli (`app/services/notify.dispatch`, en arrière-plan) : mention / réponse → push + mail ; épingle / nouveau salon → push ; nouvelle réunion → push + mail + `Notification` kind `meeting`. Sans SMTP : mail écrit dans la console.
+
+## Collaboration (tâches, sondages)
+```ts
+TaskDraft  { title, skill?, est_hours, assignee_id?, members?: id[] /* co-équipiers */, due? }
+Task       { …, members: id[], comments_count }   // heures partagées entre responsable + co-équipiers
+Comment    { id, task_id, author: User, body, created_at }   // @pseudo ou @tous = notification
+Poll       { id, project_id, author, question, multiple, closed, options: [{id, label, voters: User[]}], my_votes, voters_count, members_count }
+```
+| Méthode | Route | Corps | Réponse |
+|---|---|---|---|
+| GET/POST | `/tasks/{id}/comments` | `{body}` | commentaires ; notifie les mentionnés (`task_mention`) et les personnes de la tâche (`task_comment`) |
+| DELETE | `/comments/{id}` | — | 204 (auteur seulement) |
+| POST / DELETE | `/tasks/{id}/join` | — | se mettre sur / se retirer d'une tâche (heures replanifiées) |
+| PUT | `/tasks/{id}/people` | `{user_ids}` | choisir directement les personnes (1er = responsable) ; notifie (`task_added`) |
+| GET/POST | `/projects/{id}/polls` | `{question, options[2..8], multiple}` | sondages ; notifie le groupe (`poll`) |
+| POST | `/polls/{id}/vote` | `{option_ids}` | remplace mon vote |
+| POST | `/polls/{id}/close` · DELETE `/polls/{id}` | — | auteur seulement |
+
+Quitter un groupe (`DELETE /groups/{id}/leave`) : on est retiré de ses tâches (le co-équipier suivant prend le relais), ses
+sessions et réunions futures du groupe sont supprimées ; si on était propriétaire, le membre le plus ancien le devient.

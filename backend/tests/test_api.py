@@ -88,15 +88,12 @@ def test_group_slots_meeting_project_files(client):
     job = next(e for e in client.get("/api/events", headers=b["h"]).json() if e["title"] == "Job")
     assert client.post(f"/api/events/{job['id']}/rsvp", headers=b["h"], json={"status": "accepted"}).status_code == 422
 
-    # rétroplanning : aperçu -> réassignation -> validation
+    # rétroplanning : suggestions -> réassignation -> validation (après questionnaires)
     deadline = (datetime.now() + timedelta(days=10)).isoformat()
-    prev = client.post(f"/api/groups/{g['id']}/projects/plan-preview", headers=a["h"],
-                       json={"title": "Rapport", "deadline": deadline, "type": "rapport"}).json()
-    assert len(prev["load"]) == 2 and all(t["assignee_id"] for t in prev["tasks"])
-    en = client.post(f"/api/groups/{g['id']}/projects/plan-preview", headers=a["h"],
-                     json={"title": "Report", "deadline": deadline, "type": "rapport", "lang": "en"}).json()
-    assert any(t["title"] == "Peer review" for t in en["tasks"])
-    tasks = prev["tasks"]
+    sugg = client.get(f"/api/groups/{g['id']}/projects/suggestions?type=rapport", headers=a["h"]).json()
+    en = client.get(f"/api/groups/{g['id']}/projects/suggestions?type=rapport&lang=en", headers=a["h"]).json()
+    assert sugg and any(t["title"] == "Peer review" for t in en)
+    tasks = [{"title": s["title"], "skill": s["skill"], "est_hours": s["est_hours"]} for s in sugg]
     tasks[0]["assignee_id"] = b["user"]["id"]
     # projet actif directement : refusé tant que le groupe n'a pas répondu aux questionnaires
     assert client.post(f"/api/groups/{g['id']}/projects", headers=a["h"], json={

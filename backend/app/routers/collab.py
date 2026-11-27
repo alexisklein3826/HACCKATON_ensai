@@ -247,15 +247,21 @@ def _purge_poll(session: Session, poll: Poll) -> None:
     session.delete(poll)
 
 
+def purge_tasks(session: Session, task_ids: list[int]) -> None:
+    """Commentaires, co-équipiers et notifications rattachés à des tâches (avant de les supprimer)."""
+    if not task_ids:
+        return
+    for model in (TaskComment, TaskMember):
+        for row in session.exec(select(model).where(model.task_id.in_(task_ids))).all():
+            session.delete(row)
+    for n in session.exec(select(Notification).where(Notification.task_id.in_(task_ids))).all():
+        session.delete(n)
+    session.flush()
+
+
 def purge_project_collab(session: Session, project_id: int) -> None:
     """Suppression d'un projet : commentaires, co-équipiers, sondages et leurs notifications."""
-    task_ids = [t.id for t in session.exec(select(Task).where(Task.project_id == project_id)).all()]
-    if task_ids:
-        for model in (TaskComment, TaskMember):
-            for row in session.exec(select(model).where(model.task_id.in_(task_ids))).all():
-                session.delete(row)
-        for n in session.exec(select(Notification).where(Notification.task_id.in_(task_ids))).all():
-            session.delete(n)
+    purge_tasks(session, [t.id for t in session.exec(select(Task).where(Task.project_id == project_id)).all()])
     for poll in session.exec(select(Poll).where(Poll.project_id == project_id)).all():
         _purge_poll(session, poll)
     session.flush()

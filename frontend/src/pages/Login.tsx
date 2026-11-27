@@ -1,7 +1,9 @@
+import { useQuery } from "@tanstack/react-query";
 import { CalendarClock, CalendarSearch, FolderOpen, Scale } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { api } from "../api";
 import { useAuth } from "../auth";
 import GoogleButton from "../components/GoogleButton";
 import { Logo, QuickPickers } from "../components/Logo";
@@ -13,6 +15,7 @@ export default function Login() {
   const { login, register, loginWithGoogle } = useAuth();
   const { theme } = useTheme();
   const { t, tErr } = useI18n();
+  const { data: config } = useQuery({ queryKey: ["auth-config"], queryFn: api.authConfig, staleTime: 60_000 });
   const navigate = useNavigate();
   const [mode, setMode] = useState<"login" | "register">("login");
   const [username, setUsername] = useState("");
@@ -74,7 +77,7 @@ export default function Login() {
             ))}
           </div>
         </div>
-        <p className="text-xs text-white/60">Hackathon ENSAI 2026</p>
+        <p className="text-xs text-white/60">{t("app_tagline")}</p>
         <svg className="pointer-events-none absolute -bottom-24 -right-28 h-[30rem] w-[30rem] opacity-[0.12]" viewBox="0 0 48 48" fill="none" stroke="#fff" strokeLinecap="round">
           <path d="M36 12.5A14.5 14.5 0 1 0 36 35.5" strokeWidth="2.2" /><path d="M32.5 17.5A8.8 8.8 0 1 0 32.5 30.5" strokeWidth="2" /><path d="M29 21.8A3.6 3.6 0 1 0 29 26.2" strokeWidth="1.8" />
         </svg>
@@ -93,7 +96,7 @@ export default function Login() {
             {mode === "register" && (
               <div>
                 <label className="label" htmlFor="dn">{t("display_name")}</label>
-                <input id="dn" className="input" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Léa Martin" required />
+                <input id="dn" className="input" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Camille Dupont" required />
               </div>
             )}
             <div>
@@ -123,14 +126,14 @@ export default function Login() {
             </button>
           </p>
 
-          <div className="mt-8 rounded-xl border border-dashed border-slate-300 p-4">
+          {config?.demo && <div className="mt-8 rounded-xl border border-dashed border-slate-300 p-4">
             <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">{t("demo_accounts")}</p>
             <div className="flex gap-2">
               {[["alexis", "Alexis"], ["remi", "Rémi"], ["marius", "Marius"]].map(([u, n]) => (
                 <Button key={u} variant="secondary" size="sm" className="flex-1" onClick={() => demo(u)} disabled={busy}>{n}</Button>
               ))}
             </div>
-          </div>
+          </div>}
         </div>
       </div>
     </div>

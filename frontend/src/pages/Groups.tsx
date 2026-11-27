@@ -4,14 +4,14 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "../api";
-import { AvatarStack, Button, Card, EmptyState, PageHeader, Spinner } from "../components/ui";
+import { AvatarStack, Button, Card, EmptyState, ErrorState, PageHeader, Spinner } from "../components/ui";
 import { useI18n } from "../i18n";
 
 export default function Groups() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const { t, tErr } = useI18n();
-  const { data: groups, isLoading } = useQuery({ queryKey: ["groups"], queryFn: api.groups.list });
+  const { data: groups, isLoading, error, refetch } = useQuery({ queryKey: ["groups"], queryFn: api.groups.list });
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
 
@@ -56,7 +56,7 @@ export default function Groups() {
         </Card>
       </div>
 
-      {isLoading ? <Spinner /> : !groups?.length ? (
+      {error ? <ErrorState error={error} onRetry={refetch} /> : isLoading ? <Spinner /> : !groups?.length ? (
         <EmptyState icon={<Users className="h-10 w-10" />} title={t("no_groups_title")}>{t("no_groups_text")}</EmptyState>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

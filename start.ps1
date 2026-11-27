@@ -17,6 +17,13 @@ if (-not (Test-Path $py)) {
 $nodeDir = "$env:LOCALAPPDATA\Programs\node\node-v22.11.0-win-x64"
 if (-not (Get-Command npm -ErrorAction SilentlyContinue) -and (Test-Path $nodeDir)) { $env:Path = "$nodeDir;$env:Path" }
 
+# Clé de signature des sessions : générée une fois dans backend/.env si absente
+$envFile = Join-Path $root "backend\.env"
+if (-not (Test-Path $envFile) -or -not (Select-String -Path $envFile -Pattern "^GP_SECRET=.+" -Quiet)) {
+    $bytes = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+    Add-Content -Path $envFile -Value ("GP_SECRET=" + [Convert]::ToBase64String($bytes)) -Encoding utf8
+}
+
 Push-Location (Join-Path $root "backend")
 if ($Seed -or -not (Test-Path "grouppilot.db")) { & $py seed.py }
 Pop-Location

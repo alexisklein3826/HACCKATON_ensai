@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse
 from sqlmodel import Session, select
 
 from app.db import UPLOAD_DIR
-from app.deps import CurrentUser, SessionDep, require_member, user_read
+from app.deps import CurrentUser, SessionDep, is_owner, require_member, user_read
 from app.models import GroupFile, User
 from app.schemas import FileRead
 
@@ -83,6 +83,8 @@ def download_file(file_id: int, session: SessionDep, user: CurrentUser):
 @router.delete("/files/{file_id}", status_code=204)
 def delete_file(file_id: int, session: SessionDep, user: CurrentUser):
     f = _get_file(session, file_id, user)
+    if f.uploaded_by != user.id and not is_owner(session, f.group_id, user.id):
+        raise HTTPException(403, "Seuls l'auteur du fichier et le propriétaire du groupe peuvent le supprimer")
     (UPLOAD_DIR / f.stored_name).unlink(missing_ok=True)
     session.delete(f)
     session.commit()

@@ -3,7 +3,8 @@
 ## Projet : Confluence (ex-GroupPilot) — le copilote des projets de groupe
 - DA : 5 thèmes dans `frontend/src/theme.tsx` (défaut « Nuit fluviale »), couleurs via variables CSS → classes Tailwind `slate-*`, `brand-*`, `surface`, `onbrand` (ne pas coder de couleurs en dur).
 - Agenda perso (+ import .ics), groupes (code d'invitation), fichiers partagés par matière,
-  **rétroplanning auto** équitable, **créneaux communs** + « Créer la réunion », météo/équité du projet.
+  questionnaires (compte + projet) puis **rétroplanning** équitable, **créneaux communs** + « Créer la réunion »,
+  suivi du planning (jauge), tâches à plusieurs, commentaires @mentions, sondages, tchat, notifications (push/mail), Google.
 - Plan complet : voir `docs/DECISIONS.md` ; contrat d'API : `docs/API.md` (source de vérité front/back).
 - Backend `backend/` : FastAPI + SQLModel/SQLite, JWT. Logique métier pure dans `app/services/` (slots, planner, ics).
 - Frontend `frontend/` : React + Vite + TS + Tailwind, FullCalendar, TanStack Query. Textes UI : toujours via `t("cle")` de `src/i18n.tsx` (ajouter la clé en fr, en, es). Dates : helpers de `src/lib/dates.ts` (jj/mm/aaaa).
@@ -12,11 +13,11 @@
 ## Commandes
 - Backend (depuis `backend/`) : `.venv\Scripts\python.exe -m pytest -q` · `.venv\Scripts\python.exe seed.py` (reset + démo) · `.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000`
 - Frontend (depuis `frontend/`) : `npm install` · `npm run dev` (http://localhost:5173, proxy `/api` → 8000) · `npm run build`
-- Démo (`seed.py`) : comptes `alexis` / `remi` / `marius` (profils + réponses au questionnaire remplis), mot de passe `demo1234`, EDT réels importés depuis `backend/seed_data/*.ics` ; groupe « Projet Stat — 1A » (code `STAT1A`) avec projet stat planifié (météo ⛅), réunions et fichiers.
+- Démo (`seed.py`) : comptes `alexis` / `remi` / `marius` (profils + réponses au questionnaire remplis), mot de passe `demo1234`, EDT réels importés depuis `backend/seed_data/*.ics` ; groupe « Projet Stat — 1A » (code `STAT1A`) avec projet stat planifié, tâche à deux, commentaires, sondage, messages, réunions et fichiers.
 
-## Deux comptes Claude en parallèle
-- Compte A = `backend/` (branche `feat/backend`), compte B = `frontend/` (branche `feat/frontend`). Ne pas toucher le dossier de l'autre.
-- Changement d'API → modifier `docs/API.md` + 1 ligne dans `docs/DECISIONS.md`, puis prévenir.
+## Travail à plusieurs
+- Toujours `git pull --rebase` avant de commencer ; tests (`pytest`) + `npx tsc -b` avant de pousser.
+- Changement d'API → modifier `docs/API.md` + 1 ligne dans `docs/DECISIONS.md`.
 
 ## Règles d'économie de tokens (pour Claude)
 - Réponses courtes, en français, sans récapitulatif ni explication non demandée.

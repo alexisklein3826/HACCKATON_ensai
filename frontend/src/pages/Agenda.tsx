@@ -15,7 +15,7 @@ import { toast } from "sonner";
 import { api, surveyApi, type CalEvent, type SlotType } from "../api";
 import { MeetingRsvp } from "../components/MeetingRsvp";
 import { SlotBadge } from "../components/SlotBadge";
-import { Button, Card, Modal, PageHeader } from "../components/ui";
+import { Button, Card, ErrorState, Modal, PageHeader } from "../components/ui";
 import { useI18n, type Lang } from "../i18n";
 import { CREATABLE, FILTERS, SLOT, colorOf, labelOf, slotOf } from "../lib/agenda";
 import { fmtDayLong, fmtTime, fromInputs, toDateInput, toLocalISO, toTimeInput } from "../lib/dates";
@@ -94,7 +94,7 @@ export default function Agenda() {
     daysOfWeek: [(d + 1) % 7], startTime: PERIOD_TIMES[per][0], endTime: PERIOD_TIMES[per][1],
     display: "background" as const, backgroundColor: "rgb(var(--brand-500) / 0.07)", classNames: ["cf-pref"],
   }))) : [];
-  const { data: events = [] } = useQuery({
+  const { data: events = [], error: eventsError, refetch } = useQuery({
     queryKey: ["events", range?.start, range?.end],
     queryFn: () => api.events.list(range!.start, range!.end),
     enabled: !!range,
@@ -232,6 +232,7 @@ export default function Agenda() {
         </div>
       )}
 
+      {eventsError && <div className="mb-3"><ErrorState error={eventsError} onRetry={refetch} /></div>}
       <Card className="p-3 sm:p-4">
         <div ref={scrollRef} className={clsx(mobile && view === "timeGridWeek" && "cf-hscroll -mx-3 overflow-x-auto overscroll-x-contain px-3")}>
         <div style={mobile && view === "timeGridWeek" ? { minWidth: 7 * DAY_W + 44 } : undefined}>

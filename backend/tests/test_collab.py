@@ -103,3 +103,23 @@ def test_task_for_two_from_the_start(client):
     assert any(n["kind"] == "task_added" for n in client.get("/api/notifications", headers=c["h"]).json()["items"])
     assert client.put(f"/api/tasks/{tid}/people", headers=a["h"], json={"user_ids": [999]}).status_code == 422
     assert pid
+
+
+def test_rights_and_leave_group(client):
+    a, b, c, g, p = _project(client)  # a = créateur du groupe (propriétaire) et du projet
+    # fichier envoyé par Rémi : Marius ne peut pas le supprimer, le propriétaire si
+    f = client.post(f"/api/groups/{g['id']}/files", headers=b["h"], data={"subject": "X"},
+                    files={"file": ("n.txt", b"x", "text/plain")}).json()
+    assert client.delete(f"/api/files/{f['id']}", headers=c["h"]).status_code == 403
+    assert client.delete(f"/api/files/{f['id']}", headers=a["h"]).status_code == 204
+    # projet : seul le créateur / propriétaire peut le supprimer
+    assert client.delete(f"/api/projects/{p['id']}", headers=b["h"]).status_code == 403
+    # le propriétaire quitte le groupe : sa tâche passe au co-équipier, la propriété est transmise
+    tid = p["tasks"][0]["id"]
+    client.post(f"/api/tasks/{tid}/join", headers=b["h"])
+    assert client.delete(f"/api/groups/{g['id']}/leave", headers=a["h"]).status_code == 204
+    t = next(x for x in client.get(f"/api/projects/{p['id']}", headers=b["h"]).json()["tasks"] if x["id"] == tid)
+    assert t["assignee_id"] == b["user"]["id"] and t["members"] == []
+    grp = client.get(f"/api/groups/{g['id']}", headers=b["h"]).json()
+    assert grp["created_by"] == b["user"]["id"] and a["user"]["id"] not in [m["id"] for m in grp["members"]]
+    assert client.delete(f"/api/projects/{p['id']}", headers=b["h"]).status_code == 204  # nouveau propriétaire

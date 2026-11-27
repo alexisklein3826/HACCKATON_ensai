@@ -10,7 +10,12 @@ from sqlmodel import Session
 from app.db import get_session
 from app.models import User
 
-SECRET = os.getenv("GP_SECRET", "dev-secret-change-me-hackathon-ensai")
+SECRET = os.getenv("GP_SECRET") or "dev-secret-change-me-hackathon-ensai"
+if SECRET == "dev-secret-change-me-hackathon-ensai":
+    import logging
+
+    logging.getLogger("uvicorn.error").warning(
+        "GP_SECRET non défini : clé de développement utilisée (définissez GP_SECRET dans backend/.env)")
 ALGO = "HS256"
 TOKEN_DAYS = 7
 

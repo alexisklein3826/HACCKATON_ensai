@@ -4,6 +4,7 @@ import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import { Toaster } from "sonner";
 import App from "./App";
+import ErrorBoundary from "./components/ErrorBoundary";
 import { AuthProvider } from "./auth";
 import { I18nProvider } from "./i18n";
 import { ThemeProvider } from "./theme";
@@ -20,7 +21,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
       <I18nProvider>
       <BrowserRouter>
         <AuthProvider>
-          <App />
+          <ErrorBoundary><App /></ErrorBoundary>
           <Toaster position="top-right" richColors closeButton theme="system" />
         </AuthProvider>
       </BrowserRouter>

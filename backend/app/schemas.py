@@ -60,6 +60,7 @@ class AuthConfig(BaseModel):
     google_client_id: Optional[str]
     push_key: Optional[str]
     email: bool
+    demo: bool = True  # boutons « Comptes de démo » sur la page de connexion
 
 
 class PushSubIn(BaseModel):
@@ -187,33 +188,12 @@ class MeetingIn(_Interval):
 
 
 # --- Projets / rétroplanning -----------------------------------------------
-class PlanIn(BaseModel):
-    title: str = Field(min_length=1, max_length=200)
-    deadline: datetime
-    type: ProjectType = "rapport"
-    total_hours: Optional[float] = Field(default=None, gt=0, le=500)
-    lang: Literal["fr", "en", "es"] = "fr"
-
-
-class PlannedTask(BaseModel):
-    title: str
-    phase: str = ""
-    est_hours: float = Field(gt=0)
-    assignee_id: Optional[int] = None
-    start: datetime
-    due: datetime
-    order: int = 0
 
 
 class MemberLoad(BaseModel):
     user_id: int
     display_name: str
     hours: float
-
-
-class PlanPreview(BaseModel):
-    tasks: list[PlannedTask]
-    load: list[MemberLoad]
 
 
 class TaskDraft(BaseModel):
@@ -326,10 +306,6 @@ class PersonalTaskUpdate(BaseModel):
     done: Optional[bool] = None
 
 
-class FocusIn(BaseModel):
-    minutes: int = Field(ge=1, le=180)
-
-
 class PersonalTaskRead(BaseModel):
     id: int
     title: str
@@ -403,8 +379,6 @@ class ProfileOut(ProfileIn):
 
 
 class AnswerIn(BaseModel):
-    wanted_tasks: list[int] = []
-    avoided_tasks: list[int] = []
     role: Optional[Skill] = None
     max_hours_week: float = Field(default=6, gt=0, le=60)
     target: Literal["valider", "bien", "max"] = "bien"

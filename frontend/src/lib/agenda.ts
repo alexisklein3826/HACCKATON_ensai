@@ -31,9 +31,6 @@ export const FILTERS: { id: string; label: Key; types: SlotType[] | null }[] = [
   { id: "reunion", label: "filter_reunions", types: ["reunion"] },
 ];
 
-/** Palette proposée dans le sélecteur de couleur (identique à celle du backend) */
-export const PALETTE = ["#3b82f6", "#f97316", "#10b981", "#ec4899", "#8b5cf6", "#eab308", "#06b6d4", "#ef4444",
-  "#84cc16", "#6366f1", "#14b8a6", "#f43f5e", "#a855f7", "#0ea5e9", "#d97706", "#22c55e"];
 
 const KIND_TO_SLOT: Record<CalEvent["kind"], SlotType> = { cours: "td", perso: "perso", tache: "groupe", reunion: "reunion" };
 

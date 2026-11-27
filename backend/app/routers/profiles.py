@@ -35,8 +35,6 @@ def member_contexts(session: Session, project: Project | None, members: list[Use
         out.append(MemberCtx(
             id=m.id, prefs=prefs_of(session.get(UserProfile, m.id)),
             capacity=ans.max_hours_week if ans else 6.0,
-            wanted=set(ans.wanted_tasks or []) if ans else set(),
-            avoided=set(ans.avoided_tasks or []) if ans else set(),
             role=ans.role if ans else None,
             roles=set(ans.wanted_skills or []) if ans else set(),
             avoid_skills=set(ans.avoid_skills or []) if ans else set(),

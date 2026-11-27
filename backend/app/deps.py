@@ -32,3 +32,8 @@ def require_member(session: Session, group_id: int, user: User) -> Group:
     if session.get(Membership, (user.id, group_id)) is None:
         raise HTTPException(403, "Vous n'êtes pas membre de ce groupe")
     return group
+
+
+def is_owner(session: Session, group_id: int, user_id: int) -> bool:
+    m = session.get(Membership, (user_id, group_id))
+    return m is not None and m.role == "owner"

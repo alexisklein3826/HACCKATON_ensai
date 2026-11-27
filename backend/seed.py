@@ -144,6 +144,49 @@ def seed_personal(s: Session, users: dict[str, User], now: datetime) -> int:
     return n
 
 
+def seed_collab(s: Session, p, tasks, users: dict, now: datetime) -> None:
+    """Collaboration de démo : une tâche à deux, des commentaires avec mention, un sondage en cours, le tchat."""
+    from app.models import Channel, Message, Poll, PollOption, PollVote, TaskComment, TaskMember
+    from app.routers.projects import schedule_task
+
+    a, r, m = users["alexis"], users["remi"], users["marius"]
+    # Tâche à deux : les slides de soutenance (Marius + Alexis), heures partagées
+    slides = next((t for t in tasks if "Slides" in t.title), tasks[-1])
+    other = a if slides.assignee_id != a.id else m
+    s.add(TaskMember(task_id=slides.id, user_id=other.id))
+    s.flush()
+    schedule_task(s, slides, p)
+    # Commentaires (avec @mention) sur la tâche en cours
+    doing = next((t for t in tasks if t.status == "doing"), tasks[0])
+    s.add(TaskComment(task_id=doing.id, author_id=r.id, created_at=now - timedelta(hours=20),
+                      body="J'ai commencé l'intro et la partie données. @marius tu peux relire la problématique ?"))
+    s.add(TaskComment(task_id=doing.id, author_id=m.id, created_at=now - timedelta(hours=18),
+                      body="Relu ✅ juste une coquille page 2. @alexis tu me passes le graphique des loyers ?"))
+    # Sondage en cours
+    poll = Poll(project_id=p.id, author_id=a.id, question="On fait la répétition de la soutenance quand ?",
+                created_at=now - timedelta(hours=6))
+    s.add(poll)
+    s.flush()
+    opts = [PollOption(poll_id=poll.id, label=label, order=i)
+            for i, label in enumerate(["Mardi midi", "Jeudi 18 h", "Vendredi après-midi"])]
+    s.add_all(opts)
+    s.flush()
+    s.add(PollVote(option_id=opts[1].id, user_id=a.id, poll_id=poll.id))
+    s.add(PollVote(option_id=opts[1].id, user_id=r.id, poll_id=poll.id))
+    # Tchat du projet
+    c = Channel(project_id=p.id, name="Général", is_default=True, created_by=a.id, created_at=now - timedelta(days=5))
+    s.add(c)
+    s.flush()
+    for who, hours, body in [
+        (a, 30, "Salut l'équipe ! Le planning est en ligne, chacun a ses sessions dans l'agenda 🙌"),
+        (r, 29, "Top. Je m'occupe du script R ce week-end."),
+        (m, 8, "J'ai mis le plan du rapport dans les fichiers. @tous dites-moi si ça vous va"),
+        (a, 2, "Nickel ! Pensez à voter pour la répétition 📊"),
+    ]:
+        s.add(Message(channel_id=c.id, author_id=who.id, body=body, created_at=now - timedelta(hours=hours)))
+    s.commit()
+
+
 def common_slot(s: Session, user_ids: list[int], start: datetime, end: datetime, minutes: int = 60):
     busy = [(e.start, e.end) for e in s.exec(select(Event).where(Event.owner_id.in_(user_ids), Event.end > start, Event.start < end))]
     for ws, we in free_slots(busy, start, end, timedelta(minutes=minutes), 12, 19):
@@ -231,7 +274,9 @@ def main() -> None:
             ctype = "text/csv" if name.endswith(".csv") else "text/markdown" if name.endswith(".md") else "text/plain"
             save_group_file(s, g.id, users[who].id, name, content.encode(), subject, ctype)
 
-        print(f"  Groupe « {g.name} » (code {g.invite_code}) : {len(tasks)} tâches, 2 réunions, {len(FILES)} fichiers")
+        seed_collab(s, p, tasks, users, now)
+        print(f"  Groupe « {g.name} » (code {g.invite_code}) : {len(tasks)} tâches, 2 réunions, {len(FILES)} fichiers,"
+              " 1 sondage, commentaires et messages")
         print(f"  {seed_personal(s, users, now)} tâches de travail personnel")
 
     print(f"Base prête. Comptes : {', '.join(t[0] for t in TEAM)} — mot de passe : {PASSWORD}")

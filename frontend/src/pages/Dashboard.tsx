@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { api, personalApi, surveyApi, type CalEvent, type PersonalTask } from "../api";
 import { useAuth } from "../auth";
 import { RsvpButtons } from "../components/MeetingRsvp";
-import { AvatarStack, Card, EmptyState, Spinner } from "../components/ui";
+import { AvatarStack, Card, EmptyState, ErrorState, Spinner } from "../components/ui";
 import { useI18n } from "../i18n";
 import { colorOf, labelOf } from "../lib/agenda";
 import { PERSO, PRIORITY } from "../lib/constants";
@@ -67,7 +67,7 @@ export default function Dashboard() {
   const today = startOfDay(new Date());
   const in7 = addDays(today, 7);
   const [dayOffset, setDayOffset] = useState(0); // 0 = aujourd'hui, 1 = demain, …
-  const { data: events, isLoading } = useQuery({
+  const { data: events, isLoading, error: eventsError, refetch } = useQuery({
     queryKey: ["events", toLocalISO(today), toLocalISO(in7)],
     queryFn: () => api.events.list(toLocalISO(today), toLocalISO(in7)),
   });
@@ -169,7 +169,7 @@ export default function Dashboard() {
               );
             })}
           </div>
-          {isLoading ? <Spinner /> : todayEvents.length ? (
+          {eventsError ? <ErrorState error={eventsError} onRetry={refetch} /> : isLoading ? <Spinner /> : todayEvents.length ? (
             <div className="divide-y divide-slate-100">{todayEvents.map((e) => <EventRow key={e.id} e={e} />)}</div>
           ) : <p className="py-8 text-center text-sm text-slate-500">{dayOffset === 0 ? t("today_empty") : t("day_empty")}</p>}
         </Card>

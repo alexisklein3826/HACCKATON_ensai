@@ -5,7 +5,7 @@ from sqlmodel import Session, select
 
 from app.deps import CurrentUser, SessionDep
 from app.models import Event, PersonalTask, UserProfile, not_declined
-from app.schemas import EventRead, FocusIn, PersonalTaskIn, PersonalTaskRead, PersonalTaskUpdate
+from app.schemas import EventRead, PersonalTaskIn, PersonalTaskRead, PersonalTaskUpdate
 from app.services.planner import place_sessions
 from app.services.prefs import awake, chrono_rank, preferred, prefs_of
 
@@ -52,17 +52,6 @@ def update_task(task_id: int, data: PersonalTaskUpdate, session: SessionDep, use
 def delete_task(task_id: int, session: SessionDep, user: CurrentUser):
     session.delete(_own(session, task_id, user.id))
     session.commit()
-
-
-@router.post("/{task_id}/focus", response_model=PersonalTaskRead)
-def add_focus(task_id: int, data: FocusIn, session: SessionDep, user: CurrentUser):
-    """Ajoute le temps d'une session Pomodoro terminée."""
-    t = _own(session, task_id, user.id)
-    t.focus_minutes += data.minutes
-    session.add(t)
-    session.commit()
-    session.refresh(t)
-    return t
 
 
 @router.post("/{task_id}/schedule", response_model=list[EventRead], status_code=201)

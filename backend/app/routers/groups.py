@@ -86,8 +86,46 @@ def get_group(group_id: int, session: SessionDep, user: CurrentUser):
 
 @router.delete("/{group_id}/leave", status_code=204)
 def leave_group(group_id: int, session: SessionDep, user: CurrentUser):
-    require_member(session, group_id, user)
-    session.delete(session.get(Membership, (user.id, group_id)))
+    """Quitter un groupe : on se retire de ses tâches (le co-équipier suivant prend le relais, les heures
+    sont replanifiées), on supprime ses sessions et réunions futures du groupe, ses réponses aux
+    questionnaires des projets ; si on était propriétaire, le membre le plus ancien le devient."""
+    from app.models import Project, ProjectAnswer, Task, TaskMember
+    from app.routers.projects import schedule_task
+
+    group = require_member(session, group_id, user)
+    me = session.get(Membership, (user.id, group_id))
+    projects = session.exec(select(Project).where(Project.group_id == group_id)).all()
+    touched = []
+    for p in projects:
+        for t in session.exec(select(Task).where(Task.project_id == p.id)).all():
+            tm = session.get(TaskMember, (t.id, user.id))
+            if tm:
+                session.delete(tm)
+                touched.append((t, p))
+            if t.assignee_id == user.id:
+                nxt = session.exec(select(TaskMember).where(TaskMember.task_id == t.id, TaskMember.user_id != user.id)).first()
+                t.assignee_id = nxt.user_id if nxt else None
+                if nxt:
+                    session.delete(nxt)
+                session.add(t)
+                touched.append((t, p))
+        a = session.get(ProjectAnswer, (p.id, user.id))
+        if a:
+            session.delete(a)
+    for ev in session.exec(select(Event).where(Event.owner_id == user.id, Event.group_id == group_id,
+                                               Event.start >= datetime.now())).all():
+        session.delete(ev)
+    session.delete(me)
+    session.flush()
+    if me.role == "owner":
+        heir = session.exec(select(Membership).where(Membership.group_id == group_id)).first()
+        if heir:
+            heir.role = "owner"
+            group.created_by = heir.user_id
+            session.add(heir)
+            session.add(group)
+    for t, p in {t.id: (t, p) for t, p in touched}.values():
+        schedule_task(session, t, p)
     session.commit()
 
 

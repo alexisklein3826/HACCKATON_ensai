@@ -15,8 +15,6 @@ def test_personal_tasks_crud_and_isolation(client):
     t = client.patch(f"/api/personal-tasks/{tid}", headers=a["h"], json={"done": False}).json()
     assert not t["done"] and t["done_at"] is None
 
-    t = client.post(f"/api/personal-tasks/{tid}/focus", headers=a["h"], json={"minutes": 25}).json()
-    assert t["focus_minutes"] == 25
     assert client.post("/api/personal-tasks", headers=a["h"], json={
         "title": "x", "due": "2026-12-01T10:00:00", "priority": "urgent"}).status_code == 422
     assert client.delete(f"/api/personal-tasks/{tid}", headers=a["h"]).status_code == 204

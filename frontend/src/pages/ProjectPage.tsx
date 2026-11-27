@@ -12,7 +12,7 @@ import PeoplePicker from "../components/PeoplePicker";
 import TaskModal from "../components/TaskModal";
 import ScheduleGauge from "../components/ScheduleGauge";
 import { useAuth } from "../auth";
-import { Avatar, AvatarStack, Button, Card, Modal, PageHeader, ProgressBar, Spinner } from "../components/ui";
+import { Avatar, AvatarStack, Button, Card, ErrorState, Modal, PageHeader, ProgressBar, Spinner } from "../components/ui";
 import { useI18n, type Key } from "../i18n";
 import { PROJECT_TYPES, SCHEDULE_STATUS, STATUS } from "../lib/constants";
 import { daysUntil, fmtDate, fmtH } from "../lib/dates";
@@ -68,7 +68,7 @@ export default function ProjectPage() {
   const pollId = Number(params.get("sondage")) || null;
   const openTask = (id: number | null) => setParams(id ? { tache: String(id) } : {}, { replace: true });
 
-  const { data: project, isLoading } = useQuery({ queryKey: ["project", projectId], queryFn: () => api.projects.get(projectId) });
+  const { data: project, isLoading, error: projectError, refetch } = useQuery({ queryKey: ["project", projectId], queryFn: () => api.projects.get(projectId) });
   const { data: group } = useQuery({
     queryKey: ["group", project?.group_id], queryFn: () => api.groups.get(project!.group_id), enabled: !!project,
   });
@@ -111,7 +111,9 @@ export default function ProjectPage() {
   const alertText = (a: Alert) => t(`alert_${a.code}` as Key, Object.fromEntries(Object.entries(a.params)
     .map(([k, v]) => [k, (k === "hours" || k === "avg") && typeof v === "number" ? fmtH(v) : v])));
 
+  if (projectError) return <ErrorState error={projectError} onRetry={refetch} />;
   if (isLoading || !project || !group) return <Spinner />;
+  const canDelete = project.created_by === user?.id || group.created_by === user?.id;
   const ty = PROJECT_TYPES[project.type];
   const days = daysUntil(project.deadline);
   const w = health && SCHEDULE_STATUS[health.weather];
@@ -125,7 +127,7 @@ export default function ProjectPage() {
       <PageHeader
         title={project.title}
         subtitle={`${ty.emoji} ${t("project_sub", { type: t(ty.label), date: fmtDate(project.deadline), left })}`}
-        actions={<Button variant="ghost" className="text-rose-600 hover:bg-rose-50" onClick={() => setConfirmDelete(true)}><Trash2 className="h-4 w-4" /> {t("delete")}</Button>}
+        actions={canDelete ? <Button variant="ghost" className="text-rose-600 hover:bg-rose-50" onClick={() => setConfirmDelete(true)}><Trash2 className="h-4 w-4" /> {t("delete")}</Button> : undefined}
       />
 
       {user && <ProjectSurveyPanel project={project} group={group} me={user.id} />}

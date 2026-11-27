@@ -4,12 +4,11 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException
 from sqlmodel import Session, select
 
-from app.deps import CurrentUser, SessionDep, group_members, require_member
+from app.deps import CurrentUser, SessionDep, group_members, is_owner, require_member
 from app.models import (Event, Poll, PollOption, PollVote, Project, ProjectAnswer, Task, TaskComment, TaskMember, User,
                         UserProfile, not_declined)
 from app.routers.profiles import blocked_days, compute_charter, member_contexts, require_ready
-from app.schemas import (AlertOut, AssignIn, AssignOut, ProjectPlanIn, HealthOut, MemberHealth, MemberLoad, PlanIn, PlannedTask,
-                         PlanPreview, ProjectCreate, ProjectRead, ProjectType, SuggestedTask, TaskRead, TaskUpdate)
+from app.schemas import (AlertOut, AssignIn, AssignOut, ProjectPlanIn, HealthOut, MemberHealth, MemberLoad, ProjectCreate, ProjectRead, ProjectType, SuggestedTask, TaskRead, TaskUpdate)
 from app.services.planner import assign_tasks, compute_load, place_sessions, plan_project, suggest_tasks
 from app.services.prefs import awake, chrono_rank, preferred, prefs_of
 
@@ -96,23 +95,6 @@ def list_projects(group_id: int, session: SessionDep, user: CurrentUser):
     return [project_read(session, p) for p in projects]
 
 
-@router.post("/groups/{group_id}/projects/plan-preview", response_model=PlanPreview)
-def plan_preview(group_id: int, data: PlanIn, session: SessionDep, user: CurrentUser):
-    """Génère un rétroplanning SANS l'enregistrer (aperçu modifiable côté front)."""
-    require_member(session, group_id, user)
-    members = group_members(session, group_id)
-    try:
-        planned = plan_project([m.id for m in members], datetime.now().replace(second=0, microsecond=0),
-                               data.deadline, data.type, data.total_hours, lang=data.lang)
-    except ValueError as exc:
-        raise HTTPException(422, str(exc))
-    load = compute_load(planned, [m.id for m in members])
-    return PlanPreview(
-        tasks=[PlannedTask(**p.__dict__) for p in planned],
-        load=[MemberLoad(user_id=m.id, display_name=m.display_name, hours=load[m.id]) for m in members],
-    )
-
-
 @router.post("/groups/{group_id}/projects", response_model=ProjectRead, status_code=201)
 def create_project(group_id: int, data: ProjectCreate, session: SessionDep, user: CurrentUser):
     """Valide le planning : crée le projet, ses tâches, et pose les sessions dans les agendas."""
@@ -156,6 +138,8 @@ def get_project(project_id: int, session: SessionDep, user: CurrentUser):
 @router.delete("/projects/{project_id}", status_code=204)
 def delete_project(project_id: int, session: SessionDep, user: CurrentUser):
     p = _get_project(session, project_id, user)
+    if p.created_by != user.id and not is_owner(session, p.group_id, user.id):
+        raise HTTPException(403, "Seuls le créateur du projet et le propriétaire du groupe peuvent le supprimer")
     for t in session.exec(select(Task).where(Task.project_id == p.id)).all():
         for ev in session.exec(select(Event).where(Event.task_id == t.id)):
             session.delete(ev)
@@ -280,33 +264,7 @@ def assign_preview(group_id: int, data: AssignIn, session: SessionDep, user: Cur
         for x in people:
             load[x] += t["est_hours"] / len(people)
     return AssignOut(tasks=tasks, load=[MemberLoad(user_id=m.id, display_name=m.display_name, hours=load[m.id]) for m in members],
-                     buffer_days=1)
-
-
-@router.post("/projects/{project_id}/activate", response_model=ProjectRead)
-def activate_project(project_id: int, session: SessionDep, user: CurrentUser):
-    """« Répartir et valider » : répartit les tâches sans responsable selon les questionnaires
-    (profils + réponses au projet), puis pose les sessions dans les agendas."""
-    p = _get_project(session, project_id, user)
-    members = group_members(session, p.group_id)
-    require_ready(session, p, members)
-    charter = compute_charter(session, p, members)
-    tasks = session.exec(select(Task).where(Task.project_id == p.id).order_by(Task.order)).all()
-    now = datetime.now().replace(second=0, microsecond=0)
-    drafts = [{"key": t.id, "title": t.title, "skill": t.skill, "est_hours": t.est_hours, "assignee_id": t.assignee_id,
-               "start": t.start, "due": None} for t in tasks]
-    done = assign_tasks(drafts, member_contexts(session, p, members), now, p.deadline, charter.buffer_days)
-    for t, d in zip(tasks, done):
-        t.assignee_id, t.start, t.due = d["assignee_id"], d["start"], d["due"]
-        session.add(t)
-    p.status = "active"
-    session.add(p)
-    session.flush()
-    for t in tasks:
-        schedule_task(session, t, p)
-    session.commit()
-    session.refresh(p)
-    return project_read(session, p)
+                     buffer_days=buffer)
 
 
 @router.post("/projects/{project_id}/plan", response_model=ProjectRead)
@@ -321,7 +279,10 @@ def plan_project_tasks(project_id: int, data: ProjectPlanIn, session: SessionDep
     if any((t.assignee_id is not None and t.assignee_id not in member_ids)
            or any(x not in member_ids for x in t.members) for t in data.tasks):
         raise HTTPException(422, "Une tâche est assignée à un non-membre du groupe")
-    for old in session.exec(select(Task).where(Task.project_id == p.id)).all():
+    from app.routers.collab import purge_tasks  # commentaires, co-équipiers, notifications des anciennes tâches
+    old_tasks = session.exec(select(Task).where(Task.project_id == p.id)).all()
+    purge_tasks(session, [t.id for t in old_tasks])
+    for old in old_tasks:
         for ev in session.exec(select(Event).where(Event.task_id == old.id)):
             session.delete(ev)
         session.delete(old)

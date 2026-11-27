@@ -98,15 +98,17 @@ def test_draft_project_survey_then_activate(client):
     assert ov["ready"] is False and ov["charter"]["notes"][0]["note"] == "Partiels le 10"
 
     # rétroplanning bloqué tant qu'Alexis n'a pas répondu
-    assert client.post(f"/api/projects/{p['id']}/activate", headers=a["h"]).status_code == 409
+    plan_tasks = [{"title": t["title"], "skill": t["skill"], "est_hours": t["est_hours"]} for t in p["tasks"]]
+    assert client.post(f"/api/projects/{p['id']}/plan", headers=a["h"], json={"tasks": plan_tasks}).status_code == 409
     assert client.post(f"/api/groups/{g['id']}/projects/assign", headers=a["h"], json={
         "deadline": deadline, "project_id": p["id"], "tasks": [{"title": "X", "est_hours": 1}]}).status_code == 409
     client.put(f"/api/projects/{p['id']}/answer", headers=a["h"], json={"wanted_skills": ["stats"]})
     assert client.get(f"/api/projects/{p['id']}/answers", headers=a["h"]).json()["ready"] is True
 
-    act = client.post(f"/api/projects/{p['id']}/activate", headers=a["h"]).json()
+    act = client.post(f"/api/projects/{p['id']}/plan", headers=a["h"], json={"tasks": plan_tasks}).json()
     assert act["status"] == "active" and all(t["assignee_id"] for t in act["tasks"])
-    assert next(t for t in act["tasks"] if t["id"] == slides)["assignee_id"] == b["user"]["id"]
+    assert next(t for t in act["tasks"] if t["title"] == "Slides")["assignee_id"] == b["user"]["id"]  # veut faire de l'oral
+    assert slides
     # Sessions de Rémi : jamais pendant son sommeil (réveil 10 h -> pas avant 11 h, coucher 22 h -> fin avant 21 h)
     remi = [e for e in client.get("/api/events", headers=b["h"]).json() if e["kind"] == "tache"]
     assert remi and all("11:00" <= e["start"][11:16] and e["end"][11:16] <= "21:00" for e in remi)

@@ -5,12 +5,14 @@ import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { api, type FileItem, type Group } from "../../api";
 import { Avatar, Button, Card, EmptyState, Spinner } from "../../components/ui";
+import { useAuth } from "../../auth";
 import { useI18n } from "../../i18n";
 import { fmtDate } from "../../lib/dates";
 
 export default function FilesTab({ group }: { group: Group }) {
   const qc = useQueryClient();
   const { t, tErr } = useI18n();
+  const { user } = useAuth();
   const inputRef = useRef<HTMLInputElement>(null);
   const [subject, setSubject] = useState("");
   const [filter, setFilter] = useState<string | null>(null);
@@ -96,9 +98,11 @@ export default function FilesTab({ group }: { group: Group }) {
               <Button size="sm" variant="ghost" onClick={() => api.files.download(f).catch((e) => toast.error(tErr(e)))} title={t("download")}>
                 <Download className="h-4 w-4" />
               </Button>
-              <Button size="sm" variant="ghost" className="text-rose-500 hover:bg-rose-50" title={t("delete")} onClick={() => remove.mutate(f)}>
-                <Trash2 className="h-4 w-4" />
-              </Button>
+              {(f.uploaded_by.id === user?.id || group.created_by === user?.id) && (
+                <Button size="sm" variant="ghost" className="text-rose-500 hover:bg-rose-50" title={t("delete")} onClick={() => remove.mutate(f)}>
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              )}
             </div>
           ))}
         </Card>

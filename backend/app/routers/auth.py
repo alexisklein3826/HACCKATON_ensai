@@ -1,3 +1,4 @@
+import os
 import random
 import re
 import secrets
@@ -36,7 +37,8 @@ def _email_free(session: Session, email: str, me_id: int | None = None) -> str:
 @router.get("/config", response_model=AuthConfig)
 def auth_config():
     """Ce qui est configuré côté serveur (le front n'affiche que ces options)."""
-    return AuthConfig(google_client_id=cfg("GP_GOOGLE_CLIENT_ID") or None, push_key=push_key(), email=smtp_ready())
+    return AuthConfig(google_client_id=cfg("GP_GOOGLE_CLIENT_ID") or None, push_key=push_key(), email=smtp_ready(),
+                      demo=os.getenv("GP_DEMO", "1") != "0")
 
 
 @router.post("/register", response_model=TokenOut, status_code=201)

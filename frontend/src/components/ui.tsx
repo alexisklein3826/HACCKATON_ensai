@@ -1,5 +1,6 @@
 import clsx from "clsx";
-import { Loader2, X } from "lucide-react";
+import { AlertTriangle, Loader2, X } from "lucide-react";
+import { useI18n } from "../i18n";
 import { useEffect, type ButtonHTMLAttributes, type ReactNode } from "react";
 import type { User } from "../api";
 
@@ -74,12 +75,16 @@ export function AvatarStack({ users, max = 5 }: { users: User[]; max?: number })
   );
 }
 
-export function Badge({ children, color, className }: { children: ReactNode; color?: string; className?: string }) {
+/** Erreur de chargement : message traduit + bouton « Réessayer » */
+export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+  const { t, tErr } = useI18n();
   return (
-    <span className={clsx("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium", !color && "bg-slate-100 text-slate-700", className)}
-      style={color ? { backgroundColor: `${color}1f`, color } : undefined}>
-      {children}
-    </span>
+    <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-rose-200 px-6 py-10 text-center">
+      <AlertTriangle className="mb-2 h-8 w-8 text-rose-400" />
+      <p className="font-semibold text-slate-700">{t("error_title")}</p>
+      <p className="mt-1 max-w-sm text-sm text-slate-500">{tErr(error)}</p>
+      {onRetry && <Button variant="secondary" size="sm" className="mt-4" onClick={onRetry}>{t("retry")}</Button>}
+    </div>
   );
 }
 

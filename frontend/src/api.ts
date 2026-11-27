@@ -3,7 +3,7 @@ export type User = {
   id: number; username: string; display_name: string; color: string; avatar?: string | null;
   email?: string | null; email_notifs?: boolean; google?: boolean; // champs privés : seulement pour soi
 };
-export type AuthConfig = { google_client_id: string | null; push_key: string | null; email: boolean };
+export type AuthConfig = { google_client_id: string | null; push_key: string | null; email: boolean; demo?: boolean };
 export type EventKind = "cours" | "perso" | "reunion" | "tache";
 export type CalEvent = {
   id: number; title: string; start: string; end: string; kind: EventKind;
@@ -29,7 +29,6 @@ export type Project = {
   id: number; group_id: number; title: string; deadline: string; type: ProjectType; created_at: string; tasks: Task[];
   status?: "draft" | "active"; created_by?: number | null;
 };
-export type PlanPreview = { tasks: PlannedTask[]; load: { user_id: number; display_name: string; hours: number }[] };
 export type Health = {
   progress: number; expected_progress: number; weather: "soleil" | "nuageux" | "pluie"; days_left: number;
   members: { user_id: number; display_name: string; color: string; hours_assigned: number; hours_done: number }[];
@@ -135,10 +134,6 @@ export const api = {
 
   projects: {
     list: (groupId: number) => request<Project[]>(`/groups/${groupId}/projects`),
-    preview: (groupId: number, p: { title: string; deadline: string; type: ProjectType; total_hours?: number; lang?: string }) =>
-      request<PlanPreview>(`/groups/${groupId}/projects/plan-preview`, { body: p }),
-    create: (groupId: number, p: { title: string; deadline: string; type: ProjectType; tasks: PlannedTask[] }) =>
-      request<Project>(`/groups/${groupId}/projects`, { body: p }),
     get: (id: number) => request<Project>(`/projects/${id}`),
     remove: (id: number) => request<void>(`/projects/${id}`, { method: "DELETE" }),
     health: (id: number) => request<Health>(`/projects/${id}/health`),
@@ -182,7 +177,6 @@ export const personalApi = {
   update: (id: number, t: Partial<PersonalTaskInput> & { done?: boolean }) =>
     request<PersonalTask>(`/personal-tasks/${id}`, { method: "PATCH", body: t }),
   remove: (id: number) => request<void>(`/personal-tasks/${id}`, { method: "DELETE" }),
-  focus: (id: number, minutes: number) => request<PersonalTask>(`/personal-tasks/${id}/focus`, { body: { minutes } }),
 };
 
 // --- Questionnaires & rÃ©partition --------------------------------------------
@@ -236,7 +230,6 @@ export const surveyApi = {
   plan: (projectId: number, tasks: TaskDraft[]) => request<Project>(`/projects/${projectId}/plan`, { body: { tasks } }),
   createProject: (groupId: number, p: { title: string; deadline: string; type: ProjectType; tasks: TaskDraft[]; status: "draft" | "active" }) =>
     request<Project>(`/groups/${groupId}/projects`, { body: p }),
-  activate: (projectId: number) => request<Project>(`/projects/${projectId}/activate`, { method: "POST" }),
   schedulePersonal: (taskId: number) => request<CalEvent[]>(`/personal-tasks/${taskId}/schedule`, { method: "POST" }),
 };
 
