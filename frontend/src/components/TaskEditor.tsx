@@ -5,7 +5,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { surveyApi, type Group, type Project, type Reason, type Skill, type TaskDraft } from "../api";
 import { useI18n } from "../i18n";
-import { fromInputs, toLocalISO } from "../lib/dates";
+import { fmtH, fromInputs, toLocalISO } from "../lib/dates";
 import { SKILLS, reasonText, skillKey } from "../lib/survey";
 import PeoplePicker from "./PeoplePicker";
 import { Avatar, Button, Card } from "./ui";
@@ -109,7 +109,7 @@ export default function TaskEditor({ group, project }: { group: Group; project: 
                   <button key={s.title} disabled={isAdded} onClick={() => addRow({ title: s.title, skill: s.skill, est_hours: s.est_hours })}
                     className={clsx("flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium ring-1 ring-inset transition",
                       isAdded ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : "text-slate-700 ring-slate-300 hover:bg-slate-100")}>
-                    {isAdded ? "✓" : <Plus className="h-3 w-3" />} {s.title} <span className="text-slate-400">· {s.est_hours} h</span>
+                    {isAdded ? "✓" : <Plus className="h-3 w-3" />} {s.title} <span className="text-slate-400">· {fmtH(s.est_hours)}</span>
                   </button>
                 );
               })}
@@ -158,7 +158,7 @@ export default function TaskEditor({ group, project }: { group: Group; project: 
       <div className="space-y-4 lg:sticky lg:top-6 lg:self-start">
         <Card className="p-5">
           <h4 className="text-sm font-semibold text-slate-800">{t("load_per_member")}</h4>
-          <p className="mb-4 text-xs text-slate-500">{rows.length} · {totalHours} h</p>
+          <p className="mb-4 text-xs text-slate-500">{rows.length} · {fmtH(totalHours)}</p>
           <div className="space-y-3">
             {group.members.map((m) => {
               const h = load.get(m.id) ?? 0;
@@ -166,7 +166,7 @@ export default function TaskEditor({ group, project }: { group: Group; project: 
                 <div key={m.id}>
                   <div className="mb-1 flex items-center justify-between text-sm">
                     <span className="flex items-center gap-2"><Avatar user={m} size={6} />{m.display_name.split(" ")[0]}</span>
-                    <span className="font-semibold tabular-nums text-slate-700">{h} h</span>
+                    <span className="font-semibold tabular-nums text-slate-700">{fmtH(h)}</span>
                   </div>
                   <div className="h-2 overflow-hidden rounded-full bg-slate-100">
                     <div className="h-full rounded-full transition-all duration-300" style={{ width: `${(h / maxLoad) * 100}%`, backgroundColor: m.color }} />

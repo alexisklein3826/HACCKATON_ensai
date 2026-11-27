@@ -56,3 +56,12 @@ export const fmtMinutes = (min: number) => {
 };
 /** lundi 00:00 de la semaine courante */
 export const startOfWeek = (d = new Date()) => { const r = startOfDay(d); r.setDate(r.getDate() - ((r.getDay() + 6) % 7)); return r; };
+
+/** Heures arrondies à la demi-heure : 7.9 → « 8 h », 2.6 → « 2 h 30 », 0.4 → « 30 min » */
+export const fmtH = (hours: number) => {
+  const half = Math.round(hours * 2) / 2;
+  if (half <= 0) return "0 h";
+  const h = Math.floor(half);
+  if (!h) return "30 min";
+  return half % 1 ? `${h} h 30` : `${h} h`;
+};

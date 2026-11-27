@@ -7,7 +7,7 @@ import { personalApi, surveyApi, type PersonalTask, type Priority } from "../api
 import { Button, Card, EmptyState, PageHeader, ProgressBar, Spinner } from "../components/ui";
 import { useI18n } from "../i18n";
 import { PERSO, PRIORITY, SUBJECT_PRESETS } from "../lib/constants";
-import { addDays, fmtDate, fmtMinutes, fmtTime, fromInputs, parseDuration, sameDay, startOfWeek, toDateInput, toLocalISO } from "../lib/dates";
+import { addDays, fmtDate, fmtH, fmtMinutes, fmtTime, fromInputs, parseDuration, sameDay, startOfWeek, toDateInput, toLocalISO } from "../lib/dates";
 
 type StatusFilter = "todo" | "done" | "all";
 type Sort = "due_asc" | "due_desc" | "priority";
@@ -79,7 +79,7 @@ export default function PersonalWork() {
   const week = startOfWeek(now);
   const todo = tasks.filter((x) => !x.done);
   const doneWeek = tasks.filter((x) => x.done && x.done_at && new Date(x.done_at) >= week).length;
-  const hoursLeft = Math.round((todo.reduce((s, x) => s + x.est_minutes, 0) / 60) * 10) / 10;
+  const hoursLeft = fmtH(todo.reduce((s, x) => s + x.est_minutes, 0) / 60);
 
   const subjects = useMemo(() => [...new Set(tasks.map((x) => x.subject))].sort(), [tasks]);
   const visible = useMemo(() => {

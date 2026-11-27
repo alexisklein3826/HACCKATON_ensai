@@ -2,6 +2,7 @@ import { useId } from "react";
 import type { Health } from "../api";
 import { useI18n } from "../i18n";
 import { useTheme } from "../theme";
+import { fmtH } from "../lib/dates";
 
 const CX = 200, CY = 196, R = 150, W = 22;
 
@@ -95,11 +96,11 @@ export default function ScheduleGauge({ health }: { health: Health }) {
       </div>
 
       <p className="mt-3 text-center text-sm font-semibold" style={{ color: gapColor }}>
-        {gap < 0 ? t("gauge_behind", { n: gap, h: fmt(late) }) : gap > 0 ? t("gauge_ahead", { n: gap }) : t("gauge_ontrack")}
+        {gap < 0 ? t("gauge_behind", { n: gap, h: fmtH(late) }) : gap > 0 ? t("gauge_ahead", { n: gap }) : t("gauge_ontrack")}
       </p>
       {health.days_left > 0 && p < 1 && (
         <p className="mt-1 text-center text-xs text-slate-500">
-          {t("gauge_cadence", { h: fmt(perDay), d: fmt(health.days_left) })}
+          {t("gauge_cadence", { h: fmtH(perDay), d: Math.round(health.days_left) })}
         </p>
       )}
     </div>

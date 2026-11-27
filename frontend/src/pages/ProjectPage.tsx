@@ -15,7 +15,7 @@ import { useAuth } from "../auth";
 import { Avatar, AvatarStack, Button, Card, Modal, PageHeader, ProgressBar, Spinner } from "../components/ui";
 import { useI18n, type Key } from "../i18n";
 import { PROJECT_TYPES, SCHEDULE_STATUS, STATUS } from "../lib/constants";
-import { daysUntil, fmtDate } from "../lib/dates";
+import { daysUntil, fmtDate, fmtH } from "../lib/dates";
 import { useTheme } from "../theme";
 
 const ORDER: TaskStatus[] = ["todo", "doing", "done"];
@@ -33,7 +33,7 @@ function TaskCard({ task, group, onChange, onOpen, onPeople }: {
       <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{task.phase}</p>
       <button onClick={onOpen} className="mt-0.5 block text-left text-sm font-medium text-slate-800 hover:text-brand-700">{task.title}</button>
       <div className="mt-2 flex items-center gap-3 text-xs text-slate-500">
-        <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{task.est_hours} h</span>
+        <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{fmtH(task.est_hours)}</span>
         <span className={clsx(late && "font-semibold text-rose-600")}>{late ? t("late_prefix") : t("before_prefix")}{fmtDate(task.due)}</span>
         <button onClick={onOpen} title={t("task_comments")}
           className="ml-auto flex items-center gap-1 rounded-md px-1.5 py-0.5 text-slate-400 hover:bg-slate-100 hover:text-brand-600">
@@ -108,7 +108,8 @@ export default function ProjectPage() {
     onError: (e) => toast.error(tErr(e)),
   });
 
-  const alertText = (a: Alert) => t(`alert_${a.code}` as Key, a.params);
+  const alertText = (a: Alert) => t(`alert_${a.code}` as Key, Object.fromEntries(Object.entries(a.params)
+    .map(([k, v]) => [k, (k === "hours" || k === "avg") && typeof v === "number" ? fmtH(v) : v])));
 
   if (isLoading || !project || !group) return <Spinner />;
   const ty = PROJECT_TYPES[project.type];
@@ -147,7 +148,7 @@ export default function ProjectPage() {
             <p className="text-sm font-semibold text-slate-500">{t("equity_title")}</p>
             <div className="mt-2 h-48">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={health.members.map((m) => ({ name: m.display_name.split(" ")[0], assigned: m.hours_assigned, done: m.hours_done }))}>
+                <BarChart data={health.members.map((m) => ({ name: m.display_name.split(" ")[0], assigned: Math.round(m.hours_assigned * 2) / 2, done: Math.round(m.hours_done * 2) / 2 }))}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={theme.chart.grid} />
                   <XAxis dataKey="name" tickLine={false} axisLine={false} fontSize={12} tick={{ fill: "rgb(var(--slate-500))" }} />
                   <YAxis tickLine={false} axisLine={false} fontSize={12} width={28} tick={{ fill: "rgb(var(--slate-500))" }} />

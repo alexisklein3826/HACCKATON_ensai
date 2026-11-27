@@ -4,7 +4,7 @@ import { AlertTriangle, CalendarClock, CheckCircle2, Circle, ClipboardList, Lock
 import { useState } from "react";
 import { surveyApi, type Group, type Project } from "../api";
 import { useI18n } from "../i18n";
-import { fmtDate } from "../lib/dates";
+import { fmtDate, fmtH } from "../lib/dates";
 import { FREQ_KEY, MODE_KEY, TARGET_KEY, WORK_MODE_KEY } from "../lib/survey";
 import ProjectSurvey from "./ProjectSurvey";
 import TaskEditor from "./TaskEditor";
@@ -66,7 +66,7 @@ export default function ProjectSurveyPanel({ project, group, me }: { project: Pr
           <ul className="space-y-1 text-sm text-slate-600">
             <li>🗓️ {t("charter_meetings", { freq: t(FREQ_KEY[c.meeting_freq] ?? "freq_1sem"), mode: t(MODE_KEY[c.meeting_mode] ?? "mode_indifferent") })}</li>
             <li className="flex items-center gap-1"><CalendarClock className="h-3.5 w-3.5" /> {t("charter_internal", { date: fmtDate(c.internal_deadline), n: c.buffer_days })}</li>
-            <li>⏱️ {t("charter_capacity", { h: c.capacity_week })}</li>
+            <li>⏱️ {t("charter_capacity", { h: fmtH(c.capacity_week) })}</li>
             {Object.keys(c.targets).length > 0 && (
               <li>🎯 {t("charter_targets")} : {Object.entries(c.targets).map(([k, n]) => `${t(TARGET_KEY[k])} ×${n}`).join(" · ")}</li>
             )}
