@@ -1,4 +1,4 @@
-// Client de l'API — miroir de docs/API.md
+﻿// Client de l'API â€” miroir de docs/API.md
 export type User = { id: number; username: string; display_name: string; color: string };
 export type EventKind = "cours" | "perso" | "reunion" | "tache";
 export type CalEvent = {
@@ -8,15 +8,16 @@ export type CalEvent = {
 };
 export type SlotType = "cm" | "td" | "tp" | "perso" | "sport" | "groupe" | "reunion" | "autre";
 export type Group = { id: number; name: string; invite_code: string; created_by: number; members: User[] };
-export type Slot = { start: string; end: string };
+export type Slot = { start: string; end: string; ideal?: boolean };
 export type ProjectType = "rapport" | "oral" | "code" | "mixte";
 export type TaskStatus = "todo" | "doing" | "done";
 export type PlannedTask = {
   title: string; phase: string; est_hours: number; assignee_id: number | null; start: string; due: string; order: number;
 };
-export type Task = PlannedTask & { id: number; project_id: number; status: TaskStatus };
+export type Task = PlannedTask & { id: number; project_id: number; status: TaskStatus; skill?: Skill | null };
 export type Project = {
   id: number; group_id: number; title: string; deadline: string; type: ProjectType; created_at: string; tasks: Task[];
+  status?: "draft" | "active"; created_by?: number | null;
 };
 export type PlanPreview = { tasks: PlannedTask[]; load: { user_id: number; display_name: string; hours: number }[] };
 export type Health = {
@@ -37,7 +38,7 @@ type Auth = { access_token: string; user: User };
 const TOKEN_KEY = "gp_token";
 export const tokenStore = {
   get: () => { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } },
-  set: (t: string) => { try { localStorage.setItem(TOKEN_KEY, t); } catch { /* navigation privée */ } },
+  set: (t: string) => { try { localStorage.setItem(TOKEN_KEY, t); } catch { /* navigation privÃ©e */ } },
   clear: () => { try { localStorage.removeItem(TOKEN_KEY); } catch { /* idem */ } },
 };
 
@@ -161,4 +162,55 @@ export const personalApi = {
     request<PersonalTask>(`/personal-tasks/${id}`, { method: "PATCH", body: t }),
   remove: (id: number) => request<void>(`/personal-tasks/${id}`, { method: "DELETE" }),
   focus: (id: number, minutes: number) => request<PersonalTask>(`/personal-tasks/${id}/focus`, { body: { minutes } }),
+};
+
+// --- Questionnaires & rÃ©partition --------------------------------------------
+export type Skill = "code" | "stats" | "redaction" | "oral" | "biblio" | "forme";
+export type Period = "matin" | "aprem" | "soir";
+export type Profile = {
+  skills: Partial<Record<Skill, number>>; likes: Skill[]; avoids: Skill[]; availability: Period[][];
+  wake_week: string; sleep_week: string; wake_weekend: string; sleep_weekend: string;
+  chronotype: "matin" | "soir" | "neutre"; meeting_mode: "presentiel" | "visio" | "indifferent";
+  meeting_freq: "2/sem" | "1/sem" | "1/2sem" | "demande"; contact: string;
+};
+export type ProfileOut = Profile & { exists: boolean };
+export type Answer = {
+  wanted_tasks: number[]; avoided_tasks: number[]; role: Skill | null; max_hours_week: number;
+  target: "valider" | "bien" | "max"; unavailable: string[]; buffer_days: number;
+};
+export type Charter = {
+  meeting_freq: string; meeting_mode: string; targets: Record<string, number>; divergent: boolean;
+  buffer_days: number; internal_deadline: string; capacity_week: number;
+};
+export type AnswersOverview = { members: { user: User; answered: boolean; has_profile: boolean }[]; charter: Charter };
+export type Team = {
+  members: { user: User; profile: Profile | null; role: Skill | null }[];
+  heat: number[][]; meeting_mode: string; meeting_freq: string;
+};
+export type PendingSurvey = { project_id: number; project_title: string; group_id: number; group_name: string; status: string };
+export type TaskDraft = {
+  title: string; phase?: string; skill?: Skill | null; est_hours: number; assignee_id?: number | null;
+  start?: string | null; due?: string | null; order?: number;
+};
+export type Reason = { k: "wanted" | "stars" | "likes" | "role" | "load"; skill?: Skill; n?: number };
+export type AssignedTask = TaskDraft & { start: string; due: string; reasons: Reason[] };
+export type Suggestion = { title: string; phase: string; skill: Skill | null; est_hours: number };
+
+export const surveyApi = {
+  profile: () => request<ProfileOut>("/me/profile"),
+  saveProfile: (p: Profile) => request<ProfileOut>("/me/profile", { method: "PUT", body: p }),
+  pending: () => request<PendingSurvey[]>("/me/pending-surveys"),
+  answer: (projectId: number) => request<Answer & { exists: boolean }>(`/projects/${projectId}/answer`),
+  saveAnswer: (projectId: number, a: Answer) => request<Answer>(`/projects/${projectId}/answer`, { method: "PUT", body: a }),
+  answers: (projectId: number) => request<AnswersOverview>(`/projects/${projectId}/answers`),
+  team: (groupId: number) => request<Team>(`/groups/${groupId}/team`),
+  suggestions: (groupId: number, type: ProjectType, lang: string) =>
+    request<Suggestion[]>(`/groups/${groupId}/projects/suggestions?type=${type}&lang=${lang}`),
+  assign: (groupId: number, deadline: string, tasks: TaskDraft[]) =>
+    request<{ tasks: AssignedTask[]; load: { user_id: number; display_name: string; hours: number }[] }>(
+      `/groups/${groupId}/projects/assign`, { body: { deadline, tasks } }),
+  createProject: (groupId: number, p: { title: string; deadline: string; type: ProjectType; tasks: TaskDraft[]; status: "draft" | "active" }) =>
+    request<Project>(`/groups/${groupId}/projects`, { body: p }),
+  activate: (projectId: number) => request<Project>(`/projects/${projectId}/activate`, { method: "POST" }),
+  schedulePersonal: (taskId: number) => request<CalEvent[]>(`/personal-tasks/${taskId}/schedule`, { method: "POST" }),
 };

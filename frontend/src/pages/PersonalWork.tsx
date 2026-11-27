@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { ArrowDownUp, Check, CheckCircle2, Clock, ListChecks, Plus, Trash2 } from "lucide-react";
+import { ArrowDownUp, CalendarPlus, Check, CheckCircle2, Clock, ListChecks, Plus, Trash2 } from "lucide-react";
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
-import { personalApi, type PersonalTask, type Priority } from "../api";
+import { personalApi, surveyApi, type PersonalTask, type Priority } from "../api";
 import { Button, Card, EmptyState, PageHeader, ProgressBar, Spinner } from "../components/ui";
 import { useI18n } from "../i18n";
 import { PERSO, PRIORITY, SUBJECT_PRESETS } from "../lib/constants";
@@ -51,6 +51,11 @@ export default function PersonalWork() {
   const update = useMutation({
     mutationFn: ({ id, done }: { id: number; done: boolean }) => personalApi.update(id, { done }),
     onSuccess: (task) => { if (task.done) toast.success(t("task_completed")); invalidate(); },
+    onError: (e) => toast.error(tErr(e)),
+  });
+  const plan = useMutation({
+    mutationFn: surveyApi.schedulePersonal,
+    onSuccess: (evs) => { toast.success(t("planned_n", { n: evs.length })); qc.invalidateQueries({ queryKey: ["events"] }); },
     onError: (e) => toast.error(tErr(e)),
   });
   const remove = useMutation({
@@ -165,6 +170,12 @@ export default function PersonalWork() {
                   <span className={clsx("hidden shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 sm:inline", PRIORITY[x.priority].cls)}>
                     {t(PRIORITY[x.priority].label)}
                   </span>
+                  {!x.done && (
+                    <button onClick={() => plan.mutate(x.id)} title={t("plan_task")}
+                      className="flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-brand-600 transition hover:bg-brand-50">
+                      <CalendarPlus className="h-4 w-4" /><span className="hidden sm:inline">{t("plan_task")}</span>
+                    </button>
+                  )}
                   <button onClick={() => remove.mutate(x.id)} title={t("delete")}
                     className="rounded-md p-1.5 text-slate-300 transition hover:bg-rose-50 hover:text-rose-500"><Trash2 className="h-4 w-4" /></button>
                 </div>

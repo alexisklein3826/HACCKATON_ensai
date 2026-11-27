@@ -7,10 +7,12 @@
 3. Placement (à la validation) : chaque tâche est découpée en sessions de travail
    posées dans les créneaux libres de son assigné, avant son échéance.
 """
-from dataclasses import dataclass
-from datetime import datetime, timedelta
+from dataclasses import dataclass, field
+from datetime import date, datetime, time, timedelta
+from typing import Callable, Optional
 
-from app.services.slots import Interval, free_slots
+from app.services.prefs import Prefs
+from app.services.slots import Interval, free_in_windows
 
 # (phase, fraction du temps, [(tâche, fraction des heures)])
 TEMPLATES: dict[str, dict] = {
@@ -177,6 +179,115 @@ def compute_load(tasks: list, member_ids: list[int]) -> dict[int, float]:
     return load
 
 
+# Compétence principale de chaque tâche des gabarits (sert à la répartition selon les profils)
+SKILL_OF = {
+    "Analyse du sujet & plan détaillé": "redaction", "Répartition & outils (Overleaf, Drive)": "forme",
+    "Recherche bibliographique": "biblio", "Collecte & nettoyage des données": "code",
+    "Rédaction : introduction & contexte": "redaction", "Rédaction : méthodologie": "stats",
+    "Rédaction : résultats & analyse": "stats", "Rédaction : conclusion": "redaction",
+    "Relecture croisée": "redaction", "Corrections & harmonisation": "forme",
+    "Mise en forme & bibliographie": "forme", "Vérification finale & dépôt": "forme",
+    "Définir le message & le plan": "oral", "Recherche & contenu partie 1": "biblio",
+    "Recherche & contenu partie 2": "biblio", "Recherche & contenu partie 3": "biblio",
+    "Création des slides": "oral", "Graphiques & visuels": "forme", "Répétition générale chronométrée": "oral",
+    "Préparation des questions du jury": "oral", "Spécifications & découpage": "code",
+    "Architecture & setup du dépôt": "code", "Développement module 1": "code", "Développement module 2": "code",
+    "Développement module 3": "code", "Tests & correction de bugs": "code", "Revue de code croisée": "code",
+    "Documentation & README": "redaction", "Démo & livraison": "oral", "Analyse du sujet & plan": "redaction",
+    "Analyse des données": "stats", "Rédaction du rapport": "redaction", "Code / scripts": "code",
+    "Slides de soutenance": "oral", "Répétition": "oral", "Rendu final": "forme",
+}
+
+
+def suggest_tasks(project_type: str, total_hours: float | None, members: int, lang: str = "fr") -> list[dict]:
+    """Tâches du gabarit, proposées comme suggestions (sans responsable ni dates)."""
+    tpl = TEMPLATES[project_type]
+    total = total_hours or tpl["hours"] * max(1, members) / 3
+    hours_sum = sum(h for _, _, tasks in tpl["phases"] for _, h in tasks)
+    return [{"title": tr(title, lang), "phase": tr(phase, lang), "skill": SKILL_OF.get(title),
+             "est_hours": _round_half(total * h / hours_sum)}
+            for phase, _, tasks in tpl["phases"] for title, h in tasks]
+
+
+@dataclass
+class MemberCtx:
+    id: int
+    prefs: Prefs
+    capacity: float = 6.0  # heures max par semaine pour ce projet
+    wanted: set = field(default_factory=set)  # clés de tâches (id)
+    avoided: set = field(default_factory=set)
+    role: Optional[str] = None
+
+
+def _affinity(m: MemberCtx, task: dict) -> tuple[float, list[dict], float]:
+    """Facteur multiplicatif (< 1 = la tâche lui convient) + raisons lisibles par le front."""
+    f, why = 1.0, []
+    key, skill = task.get("key"), task.get("skill")
+    if key is not None and key in m.wanted:
+        f *= 0.6
+        why.append({"k": "wanted"})
+    if key is not None and key in m.avoided:
+        f *= 1.6
+    if skill:
+        stars = int(m.prefs.skills.get(skill, 3))
+        f *= 1 + (3 - stars) * 0.12
+        if stars >= 4:
+            why.append({"k": "stars", "skill": skill, "n": stars})
+        if skill in m.prefs.likes:
+            f *= 0.8
+            why.append({"k": "likes", "skill": skill})
+        if skill in m.prefs.avoids:
+            f *= 1.4
+        if m.role == skill:
+            f *= 0.75
+            why.append({"k": "role", "skill": skill})
+    return min(1.3, max(0.8, f)), why, f  # borné (équité) + valeur brute pour départager
+
+
+def assign_tasks(tasks: list[dict], members: list[MemberCtx], start: datetime, deadline: datetime,
+                 buffer_days: int = 0) -> list[dict]:
+    """Complète une liste de tâches saisies à la main.
+    - responsable (tâches sans responsable, de la plus longue à la plus courte) : le membre qui minimise
+      (charge + durée) / capacité hebdo × affinité (compétences, goûts, envies, rôle) ;
+    - dates : les tâches sans échéance sont étalées dans l'ordre jusqu'à la deadline interne
+      (deadline − marge), proportionnellement à leur durée."""
+    tasks = [dict(t) for t in tasks]
+    if members:
+        load = {m.id: 0.0 for m in members}
+        for t in tasks:
+            if t.get("assignee_id") in load:
+                load[t["assignee_id"]] += t["est_hours"]
+        for i in sorted(range(len(tasks)), key=lambda i: -tasks[i]["est_hours"]):
+            t = tasks[i]
+            if t.get("assignee_id") is not None:
+                continue
+            scored = []
+            for m in members:
+                factor, why, raw = _affinity(m, t)
+                scored.append(((load[m.id] + t["est_hours"]) / max(0.5, m.capacity) * factor, raw, m.id, why))
+            _, _, best, why = min(scored, key=lambda x: (round(x[0], 6), x[1], x[2]))
+            t["assignee_id"] = best
+            t["reasons"] = why or [{"k": "load"}]
+            load[best] += t["est_hours"]
+
+    internal = max(start + timedelta(hours=1), deadline - timedelta(days=buffer_days))
+    auto = [i for i, t in enumerate(tasks) if not t.get("due")]
+    total = sum(tasks[i]["est_hours"] for i in auto) or 1.0
+    cum, prev = 0.0, start
+    for i, t in enumerate(tasks):
+        if t.get("due"):
+            t["due"] = min(t["due"], deadline)
+            t["start"] = t.get("start") or start
+            if t["start"] >= t["due"]:
+                t["start"] = start
+            continue
+        cum += t["est_hours"]
+        due = internal if i == auto[-1] else _floor_quarter(start + (internal - start) * (cum / total))
+        t["start"], t["due"] = prev, max(due, prev + timedelta(minutes=15))
+        prev = t["due"]
+    return tasks
+
+
 def place_sessions(
     est_hours: float,
     start: datetime,
@@ -186,29 +297,68 @@ def place_sessions(
     min_chunk: timedelta = timedelta(minutes=30),
     day_start_hour: int = 9,
     day_end_hour: int = 20,
+    allowed: Optional[Callable[[date], list[Interval]]] = None,
+    preferred: Optional[Callable[[date], list[Interval]]] = None,
+    blocked: frozenset | set = frozenset(),
+    weekly_cap: Optional[float] = None,
+    week_hours: Optional[dict] = None,
+    rank: Optional[Callable[[datetime], float]] = None,
 ) -> list[Interval]:
-    """Découpe est_hours en sessions dans les créneaux libres de [start, due].
-    1er passage : au plus une session par jour (étale le travail) ;
-    2e passage : complète si besoin dans les fenêtres restantes."""
+    """Découpe est_hours en sessions de travail dans les créneaux libres de [start, due].
+    Ordre des essais : créneaux préférés (1 session/jour puis complément), puis toutes les heures
+    autorisées (éveil). Jours bloqués (absences) exclus, plafond d'heures par semaine respecté,
+    et dans une journée on commence par le moment le plus favorable (chronotype)."""
+    def base(d: date) -> list[Interval]:
+        end = (datetime.combine(d + timedelta(days=1), time(0)) if day_end_hour >= 24
+               else datetime.combine(d, time(day_end_hour)))
+        return [(datetime.combine(d, time(day_start_hour)), end)]
+
+    allowed_fn = allowed or base
+    sources: list[Callable[[date], list[Interval]]] = []
+    if preferred is not None:
+        def pref_src(d: date) -> list[Interval]:
+            return [(max(s, a0), min(e, a1)) for s, e in preferred(d) for a0, a1 in allowed_fn(d)
+                    if min(e, a1) > max(s, a0)]
+        sources.append(pref_src)
+    sources.append(allowed_fn)
+
+    days = []
+    d = start.date()
+    while d <= due.date():
+        if d not in blocked:
+            days.append(d)
+        d += timedelta(days=1)
+
+    week_used = dict(week_hours or {})
     remaining = timedelta(hours=est_hours)
     sessions: list[Interval] = []
-    for one_per_day in (True, False):
-        if remaining <= timedelta(0):
-            break
-        windows = free_slots(busy + sessions, start, due, min_chunk, day_start_hour, day_end_hour)
-        used_days = {s.date() for s, _ in sessions} if one_per_day else set()
-        for ws, we in windows:
+    for src in sources:
+        for one_per_day in (True, False):
             if remaining <= timedelta(0):
                 break
-            if one_per_day and ws.date() in used_days:
-                continue
-            ws_cursor = _ceil_quarter(ws)  # sessions calées sur des heures "rondes"
-            while remaining > timedelta(0) and we - ws_cursor >= min(min_chunk, remaining):
-                length = min(max_chunk, remaining, we - ws_cursor)
-                sessions.append((ws_cursor, ws_cursor + length))
-                remaining -= length
-                ws_cursor += length + timedelta(minutes=15)
-                if one_per_day:
-                    used_days.add(ws.date())
+            windows = [(max(s, start), min(e, due)) for day in days for s, e in src(day) if min(e, due) > max(s, start)]
+            free = free_in_windows(busy + sessions, windows, min_chunk)
+            free.sort(key=lambda w: (w[0].date(), rank(w[0]) if rank else 0, w[0]))
+            used_days = {s.date() for s, _ in sessions} if one_per_day else set()
+            for ws, we in free:
+                if remaining <= timedelta(0):
                     break
+                if one_per_day and ws.date() in used_days:
+                    continue
+                wk = ws.isocalendar()[:2]
+                cursor = _ceil_quarter(ws)  # sessions calées sur des heures "rondes"
+                while remaining > timedelta(0) and we - cursor >= min(min_chunk, remaining):
+                    length = min(max_chunk, remaining, we - cursor)
+                    if weekly_cap is not None:
+                        left = timedelta(hours=weekly_cap - week_used.get(wk, 0.0))
+                        if left < min(min_chunk, remaining):
+                            break
+                        length = min(length, left)
+                    sessions.append((cursor, cursor + length))
+                    remaining -= length
+                    week_used[wk] = week_used.get(wk, 0.0) + length.total_seconds() / 3600
+                    cursor += length + timedelta(minutes=15)
+                    if one_per_day:
+                        used_days.add(ws.date())
+                        break
     return sorted(sessions)

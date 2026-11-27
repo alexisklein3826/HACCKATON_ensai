@@ -1,13 +1,16 @@
 from datetime import datetime
+from typing import Optional
 
 from fastapi import APIRouter, HTTPException
 from sqlmodel import Session, select
 
 from app.deps import CurrentUser, SessionDep, group_members, require_member
-from app.models import Event, Project, Task, User
-from app.schemas import (AlertOut, HealthOut, MemberHealth, MemberLoad, PlanIn, PlannedTask, PlanPreview,
-                         ProjectCreate, ProjectRead, TaskRead, TaskUpdate)
-from app.services.planner import compute_load, place_sessions, plan_project
+from app.models import Event, Project, ProjectAnswer, Task, User, UserProfile
+from app.routers.profiles import blocked_days, compute_charter, member_contexts
+from app.schemas import (AlertOut, AssignIn, AssignOut, HealthOut, MemberHealth, MemberLoad, PlanIn, PlannedTask,
+                         PlanPreview, ProjectCreate, ProjectRead, ProjectType, SuggestedTask, TaskRead, TaskUpdate)
+from app.services.planner import assign_tasks, compute_load, place_sessions, plan_project, suggest_tasks
+from app.services.prefs import awake, chrono_rank, preferred, prefs_of
 
 router = APIRouter(tags=["projets"])
 
@@ -30,14 +33,29 @@ def schedule_task(session: Session, task: Task, project: Project) -> None:
     for ev in session.exec(select(Event).where(Event.task_id == task.id)):
         session.delete(ev)
     session.flush()
-    if task.assignee_id is None or task.status == "done":
+    if task.assignee_id is None or task.status == "done" or project.status == "draft":
         return
     start = max(task.start, datetime.now().replace(second=0, microsecond=0))
     if task.due <= start:
         return
     busy = [(e.start, e.end) for e in session.exec(
         select(Event).where(Event.owner_id == task.assignee_id, Event.end > start, Event.start < task.due))]
-    for s, e in place_sessions(task.est_hours, start, task.due, busy):
+    # Préférences de l'assigné : sommeil, créneaux préférés, chronotype, absences, plafond hebdo
+    prefs = prefs_of(session.get(UserProfile, task.assignee_id))
+    answer = session.get(ProjectAnswer, (project.id, task.assignee_id))
+    week_hours: dict = {}
+    for ev in session.exec(select(Event).join(Task, Event.task_id == Task.id).where(
+            Task.project_id == project.id, Event.owner_id == task.assignee_id, Event.task_id != task.id)):
+        wk = ev.start.isocalendar()[:2]
+        week_hours[wk] = week_hours.get(wk, 0.0) + (ev.end - ev.start).total_seconds() / 3600
+    sessions = place_sessions(
+        task.est_hours, start, task.due, busy,
+        allowed=(lambda d: [awake(prefs, d)]) if prefs.has_profile else None,
+        preferred=(lambda d: preferred(prefs, d)) if prefs.has_profile else None,
+        blocked=blocked_days(answer), weekly_cap=answer.max_hours_week if answer else None,
+        week_hours=week_hours, rank=lambda dt: chrono_rank(prefs, dt),
+    )
+    for s, e in sessions:
         session.add(Event(owner_id=task.assignee_id, title=f"{task.title} · {project.title}", start=s, end=e,
                           kind="tache", slot_type="groupe", subject=project.title, group_id=project.group_id, task_id=task.id))
 
@@ -73,11 +91,20 @@ def create_project(group_id: int, data: ProjectCreate, session: SessionDep, user
     member_ids = {m.id for m in group_members(session, group_id)}
     if any(t.assignee_id is not None and t.assignee_id not in member_ids for t in data.tasks):
         raise HTTPException(422, "Une tâche est assignée à un non-membre du groupe")
-    project = Project(group_id=group_id, title=data.title, deadline=data.deadline, type=data.type)
+    project = Project(group_id=group_id, title=data.title, deadline=data.deadline, type=data.type,
+                      status=data.status, created_by=user.id)
     session.add(project)
     session.flush()
-    for i, t in enumerate(data.tasks):
-        task = Task(project_id=project.id, **t.model_dump(exclude={"order"}), order=i)
+    now = datetime.now().replace(second=0, microsecond=0)
+    drafts = [t.model_dump(exclude={"order"}) for t in data.tasks]
+    if data.status == "active":  # responsables manquants : répartition selon les profils
+        members = group_members(session, group_id)
+        drafts = assign_tasks(drafts, member_contexts(session, None, members), now, data.deadline, 1)
+    else:  # brouillon : seulement les dates, la répartition attend le questionnaire
+        drafts = assign_tasks(drafts, [], now, data.deadline, 0)
+    for i, t in enumerate(drafts):
+        task = Task(project_id=project.id, title=t["title"], phase=t.get("phase") or "", skill=t.get("skill"),
+                    est_hours=t["est_hours"], assignee_id=t.get("assignee_id"), start=t["start"], due=t["due"], order=i)
         session.add(task)
         session.flush()
         schedule_task(session, task, project)
@@ -178,3 +205,54 @@ def project_health(project_id: int, session: SessionDep, user: CurrentUser):
         days_left=round(max(0.0, (p.deadline - now).total_seconds() / 86400), 1),
         members=stats, alerts=alerts,
     )
+
+
+@router.get("/groups/{group_id}/projects/suggestions", response_model=list[SuggestedTask])
+def task_suggestions(group_id: int, session: SessionDep, user: CurrentUser, type: ProjectType = "rapport",
+                     lang: str = "fr", total_hours: Optional[float] = None):
+    """Tâches du gabarit : simples suggestions à ajouter (ou non) à la liste."""
+    require_member(session, group_id, user)
+    n = len(group_members(session, group_id))
+    return suggest_tasks(type, total_hours, n, lang if lang in ("fr", "en", "es") else "fr")
+
+
+@router.post("/groups/{group_id}/projects/assign", response_model=AssignOut)
+def assign_preview(group_id: int, data: AssignIn, session: SessionDep, user: CurrentUser):
+    """Propose responsables (selon profils) et dates pour une liste de tâches saisies à la main. N'enregistre rien."""
+    require_member(session, group_id, user)
+    members = group_members(session, group_id)
+    now = datetime.now().replace(second=0, microsecond=0)
+    if data.deadline <= now:
+        raise HTTPException(422, "La deadline doit être dans le futur")
+    tasks = assign_tasks([t.model_dump() for t in data.tasks], member_contexts(session, None, members), now, data.deadline, 1)
+    load = {m.id: 0.0 for m in members}
+    for t in tasks:
+        if t.get("assignee_id") in load:
+            load[t["assignee_id"]] += t["est_hours"]
+    return AssignOut(tasks=tasks, load=[MemberLoad(user_id=m.id, display_name=m.display_name, hours=load[m.id]) for m in members],
+                     buffer_days=1)
+
+
+@router.post("/projects/{project_id}/activate", response_model=ProjectRead)
+def activate_project(project_id: int, session: SessionDep, user: CurrentUser):
+    """« Répartir et valider » : répartit les tâches sans responsable selon les questionnaires
+    (profils + réponses au projet), puis pose les sessions dans les agendas."""
+    p = _get_project(session, project_id, user)
+    members = group_members(session, p.group_id)
+    charter = compute_charter(session, p, members)
+    tasks = session.exec(select(Task).where(Task.project_id == p.id).order_by(Task.order)).all()
+    now = datetime.now().replace(second=0, microsecond=0)
+    drafts = [{"key": t.id, "title": t.title, "skill": t.skill, "est_hours": t.est_hours, "assignee_id": t.assignee_id,
+               "start": t.start, "due": None} for t in tasks]
+    done = assign_tasks(drafts, member_contexts(session, p, members), now, p.deadline, charter.buffer_days)
+    for t, d in zip(tasks, done):
+        t.assignee_id, t.start, t.due = d["assignee_id"], d["start"], d["due"]
+        session.add(t)
+    p.status = "active"
+    session.add(p)
+    session.flush()
+    for t in tasks:
+        schedule_task(session, t, p)
+    session.commit()
+    session.refresh(p)
+    return project_read(session, p)

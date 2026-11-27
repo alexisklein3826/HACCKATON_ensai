@@ -1,9 +1,10 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
-import { Check, KeyRound, Languages, LogOut, Palette, UserRound } from "lucide-react";
+import { Check, ClipboardList, KeyRound, Languages, LogOut, Palette, UserRound } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
-import { api } from "../api";
+import { api, surveyApi } from "../api";
+import ProfileSurvey from "../components/ProfileSurvey";
 import { useAuth } from "../auth";
 import { ThemeGrid } from "../components/Logo";
 import { Avatar, Button, Card, PageHeader } from "../components/ui";
@@ -26,6 +27,8 @@ function Section({ icon, title, sub, children }: { icon: ReactNode; title: strin
 
 export default function Settings() {
   const { user, logout } = useAuth();
+  const { data: profile } = useQuery({ queryKey: ["profile"], queryFn: surveyApi.profile });
+  const [surveyOpen, setSurveyOpen] = useState(false);
   const { t, tErr, lang, setLang } = useI18n();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
@@ -59,6 +62,16 @@ export default function Settings() {
               </div>
             </div>
           )}
+        </Section>
+
+        <Section icon={<ClipboardList className="h-4 w-4" />} title={t("settings_profile")} sub={t("settings_profile_sub")}>
+          <div className="flex flex-wrap items-center gap-3">
+            {!profile?.exists && <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">{t("profile_missing")}</span>}
+            <Button variant={profile?.exists ? "secondary" : "primary"} onClick={() => setSurveyOpen(true)}>
+              {profile?.exists ? t("edit_profile") : t("fill_profile")}
+            </Button>
+          </div>
+          <ProfileSurvey open={surveyOpen} onClose={() => setSurveyOpen(false)} initial={profile?.exists ? profile : null} />
         </Section>
 
         <Section icon={<Palette className="h-4 w-4" />} title={t("appearance")} sub={t("appearance_sub")}>

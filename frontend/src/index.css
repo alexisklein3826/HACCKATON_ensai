@@ -90,3 +90,6 @@
 }
 .cf-hscroll .fc-timegrid-slots { z-index: 5; pointer-events: none; }
 .cf-hscroll .fc-timegrid-slot-label { pointer-events: auto; }
+
+/* Heures de sommeil (hors « heures ouvrées » = heures d’éveil du profil) */
+.fc { --fc-non-business-color: rgb(var(--slate-200) / 0.55); }

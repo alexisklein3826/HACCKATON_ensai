@@ -12,11 +12,12 @@ from sqlmodel import Session, SQLModel, select
 
 from app.auth import hash_password
 from app.db import BASE_DIR, UPLOAD_DIR, engine, init_db
-from app.models import Event, Group, Membership, PersonalTask, Project, Task, User
+from app.models import Event, Group, Membership, PersonalTask, Project, ProjectAnswer, Task, User, UserProfile
 from app.routers.events import import_ics_for_user
 from app.routers.files import save_group_file
 from app.routers.projects import schedule_task
-from app.services.planner import plan_project
+from app.routers.profiles import member_contexts
+from app.services.planner import SKILL_OF, assign_tasks, plan_project
 from app.services.slots import free_slots
 
 SEED_DIR = BASE_DIR / "seed_data"
@@ -59,6 +60,29 @@ FILES = [
      "- Chi² d'indépendance\n- IC à 95 % : x̄ ± t(n-1) · s/√n\n"),
 ]
 
+
+# Questionnaire de compte (profils contrastés pour la démo)
+WEEKDAYS = lambda periods, weekend: [periods] * 5 + [weekend] * 2  # noqa: E731
+PROFILES = {
+    "alexis": dict(skills={"code": 4, "stats": 4, "redaction": 3, "oral": 3, "biblio": 2, "forme": 3},
+                   likes=["stats", "code"], avoids=["biblio"], availability=WEEKDAYS(["aprem", "soir"], ["aprem"]),
+                   wake_week="07:30", sleep_week="00:00", wake_weekend="10:00", sleep_weekend="01:00",
+                   chronotype="soir", meeting_mode="presentiel", meeting_freq="1/sem", contact="Messenger"),
+    "remi": dict(skills={"code": 5, "stats": 3, "redaction": 2, "oral": 3, "biblio": 3, "forme": 4},
+                 likes=["code", "forme"], avoids=["redaction"], availability=WEEKDAYS(["matin", "aprem"], []),
+                 wake_week="07:00", sleep_week="23:00", wake_weekend="09:00", sleep_weekend="00:00",
+                 chronotype="matin", meeting_mode="visio", meeting_freq="2/sem", contact="Discord"),
+    "marius": dict(skills={"code": 2, "stats": 4, "redaction": 5, "oral": 4, "biblio": 4, "forme": 3},
+                   likes=["redaction", "oral"], avoids=["code"], availability=WEEKDAYS(["aprem", "soir"], ["soir"]),
+                   wake_week="08:30", sleep_week="01:00", wake_weekend="10:30", sleep_weekend="02:00",
+                   chronotype="soir", meeting_mode="presentiel", meeting_freq="1/sem", contact="WhatsApp"),
+}
+# Questionnaire du projet Stat (attentes volontairement différentes -> alerte « à discuter » dans la charte)
+ANSWERS = {
+    "alexis": dict(role="stats", max_hours_week=5, target="bien", buffer_days=2),
+    "remi": dict(role="code", max_hours_week=6, target="max", buffer_days=3),
+    "marius": dict(role="redaction", max_hours_week=6, target="valider", buffer_days=2),
+}
 
 # Travail personnel : (titre, matière, jours avant échéance, heure, minutes estimées, priorité, état)
 # état : "todo" | "done" (terminée cette semaine) | "done_old"
@@ -144,6 +168,8 @@ def main() -> None:
             users[username] = u
             r = import_ics_for_user(s, u.id, (SEED_DIR / ics).read_bytes())
             print(f"  {name:<7} {r.imported} cours importés depuis {ics}")
+            s.add(UserProfile(user_id=u.id, **PROFILES[username]))
+        s.commit()
         ids = [u.id for u in users.values()]
 
         # Groupe
@@ -159,13 +185,21 @@ def main() -> None:
         start = now - timedelta(days=5)
         deadline = datetime.combine((now + timedelta(days=12)).date(), time(23, 59))
         p = Project(group_id=g.id, title="Statistique avec R : les loyers étudiants à Rennes", deadline=deadline,
-                    type="mixte", created_at=start)
+                    type="mixte", created_at=start, status="active", created_by=users["alexis"].id)
         s.add(p)
         s.flush()
+        for username, ans in ANSWERS.items():
+            s.add(ProjectAnswer(project_id=p.id, user_id=users[username].id, **ans))
+        s.flush()
+        # Dates du gabarit, responsables choisis selon les questionnaires (compétences, goûts, rôle, capacité)
+        planned = [{"title": t.title, "phase": t.phase, "skill": SKILL_OF.get(t.title), "est_hours": t.est_hours,
+                    "start": t.start, "due": t.due} for t in plan_project(ids, start, deadline, "mixte", total_hours=36)]
+        planned = assign_tasks(planned, member_contexts(s, p, list(users.values())), start, deadline)
         tasks = []
-        for i, t in enumerate(plan_project(ids, start, deadline, "mixte", total_hours=36)):
-            task = Task(project_id=p.id, title=t.title, phase=t.phase, est_hours=t.est_hours, assignee_id=t.assignee_id,
-                        start=t.start, due=t.due, status="done" if t.due < now else "todo", order=i)
+        for i, t in enumerate(planned):
+            task = Task(project_id=p.id, title=t["title"], phase=t["phase"], skill=t["skill"], est_hours=t["est_hours"],
+                        assignee_id=t["assignee_id"], start=t["start"], due=t["due"],
+                        status="done" if t["due"] < now else "todo", order=i)
             s.add(task)
             tasks.append(task)
         s.flush()

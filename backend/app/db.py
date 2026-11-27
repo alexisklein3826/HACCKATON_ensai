@@ -23,11 +23,17 @@ def _migrate() -> None:
     les anciens événements (matière / type / couleur)."""
     if not DB_URL.startswith("sqlite"):
         return
+    new_columns = {
+        "events": [("subject", "VARCHAR"), ("slot_type", "VARCHAR"), ("color", "VARCHAR")],
+        "projects": [("status", "VARCHAR DEFAULT 'active'"), ("created_by", "INTEGER")],
+        "tasks": [("skill", "VARCHAR")],
+    }
     with engine.begin() as conn:
-        cols = {r[1] for r in conn.exec_driver_sql("PRAGMA table_info(events)")}
-        missing = [c for c in ("subject", "slot_type", "color") if c not in cols]
-        for c in missing:
-            conn.exec_driver_sql(f"ALTER TABLE events ADD COLUMN {c} VARCHAR")
+        for table, columns in new_columns.items():
+            cols = {r[1] for r in conn.exec_driver_sql(f"PRAGMA table_info({table})")}
+            for name, typ in columns:
+                if name not in cols:
+                    conn.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {name} {typ}")
     from app.routers.events import backfill_events
 
     with Session(engine) as session:

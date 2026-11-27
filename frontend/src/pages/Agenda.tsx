@@ -12,7 +12,7 @@ import { CalendarPlus, ChevronLeft, ChevronRight, Clock, MapPin, Pencil, Trash2,
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import { api, type CalEvent, type SlotType } from "../api";
+import { api, surveyApi, type CalEvent, type SlotType } from "../api";
 import { SlotBadge } from "../components/SlotBadge";
 import { Button, Card, Modal, PageHeader } from "../components/ui";
 import { useI18n, type Lang } from "../i18n";
@@ -29,7 +29,8 @@ type Draft = {
 };
 
 function EventCard({ arg }: { arg: EventContentArg }) {
-  const e = arg.event.extendedProps.ev as CalEvent;
+  const e = arg.event.extendedProps.ev as CalEvent | undefined;
+  if (!e) return null; // créneaux préférés (fond)
   const minutes = (new Date(e.end).getTime() - new Date(e.start).getTime()) / 60_000;
   if (arg.view.type === "dayGridMonth") {
     return (
@@ -75,6 +76,23 @@ export default function Agenda() {
   }, []);
   const bt = (FC_LOCALES[lang] as { buttonText?: Record<string, string> }).buttonText ?? {};
 
+  const { data: profile } = useQuery({ queryKey: ["profile"], queryFn: surveyApi.profile });
+  // Heures d'éveil (le reste est grisé) et créneaux « j'aime travailler » (léger surlignage)
+  const hhmm = (s: string, deltaMin: number) => {
+    const [h, m] = s.split(":").map(Number);
+    const tot = Math.min(24 * 60, Math.max(0, h * 60 + m + deltaMin));
+    return `${String(Math.floor(tot / 60)).padStart(2, "0")}:${String(tot % 60).padStart(2, "0")}`;
+  };
+  const endOf = (wake: string, sleep: string) => (sleep <= wake ? "24:00" : hhmm(sleep, -60));
+  const businessHours = profile?.exists ? [
+    { daysOfWeek: [1, 2, 3, 4, 5], startTime: hhmm(profile.wake_week, 60), endTime: endOf(profile.wake_week, profile.sleep_week) },
+    { daysOfWeek: [0, 6], startTime: hhmm(profile.wake_weekend, 60), endTime: endOf(profile.wake_weekend, profile.sleep_weekend) },
+  ] : undefined;
+  const PERIOD_TIMES = { matin: ["08:00", "12:00"], aprem: ["13:00", "18:00"], soir: ["18:00", "22:00"] } as const;
+  const prefBg = profile?.exists ? profile.availability.flatMap((periods, d) => periods.map((per) => ({
+    daysOfWeek: [(d + 1) % 7], startTime: PERIOD_TIMES[per][0], endTime: PERIOD_TIMES[per][1],
+    display: "background" as const, backgroundColor: "rgb(var(--brand-500) / 0.07)", classNames: ["cf-pref"],
+  }))) : [];
   const { data: events = [] } = useQuery({
     queryKey: ["events", range?.start, range?.end],
     queryFn: () => api.events.list(range!.start, range!.end),
@@ -230,6 +248,8 @@ export default function Agenda() {
           slotMinTime="07:30:00"
           slotMaxTime="21:30:00"
           allDaySlot={false}
+          businessHours={businessHours}
+          scrollTime={profile?.exists ? hhmm(profile.wake_week, 60) + ":00" : "08:00:00"}
           nowIndicator
           weekends
           selectable
@@ -237,7 +257,7 @@ export default function Agenda() {
           select={onSelect}
           eventClick={onClick}
           eventContent={(arg) => <EventCard arg={arg} />}
-          eventClassNames="cf-event"
+          eventClassNames={(arg) => (arg.event.display === "background" ? [] : ["cf-event"])}
           datesSet={(arg) => {
             setRange({ start: toLocalISO(arg.start), end: toLocalISO(arg.end) });
             setTitle(arg.view.title);
@@ -250,14 +270,14 @@ export default function Agenda() {
               el.scrollLeft = idx >= 0 && idx < 7 ? idx * DAY_W : 0;
             });
           }}
-          events={visible.map((e) => {
+          events={[...prefBg, ...visible.map((e) => {
             const c = colorOf(e);
             return {
               id: String(e.id), start: e.start, end: e.end, title: labelOf(e),
               backgroundColor: `${c}2e`, borderColor: c, textColor: "rgb(var(--slate-900))",
               extendedProps: { ev: e },
             };
-          })}
+          })]}
         />
         </div>
         </div>

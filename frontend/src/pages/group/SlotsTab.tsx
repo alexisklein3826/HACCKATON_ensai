@@ -1,8 +1,9 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarCheck2, CalendarSearch, Clock } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { api, type Group, type Slot } from "../../api";
+import { api, surveyApi, type Group, type Slot } from "../../api";
+import { MODE_KEY } from "../../lib/survey";
 import { AvatarStack, Button, Card, EmptyState, Modal } from "../../components/ui";
 import { useI18n } from "../../i18n";
 import {
@@ -13,6 +14,7 @@ const DURATIONS = [30, 60, 90, 120, 180];
 
 export default function SlotsTab({ group }: { group: Group }) {
   const qc = useQueryClient();
+  const { data: team } = useQuery({ queryKey: ["team", group.id], queryFn: () => surveyApi.team(group.id) });
   const { t, tErr } = useI18n();
   const [from, setFrom] = useState(toDateInput(new Date()));
   const [to, setTo] = useState(toDateInput(addDays(new Date(), 7)));
@@ -67,6 +69,9 @@ export default function SlotsTab({ group }: { group: Group }) {
       <Card className="p-5 lg:self-start">
         <h3 className="flex items-center gap-2 font-semibold text-slate-800"><CalendarSearch className="h-4 w-4 text-brand-600" /> {t("find_slot")}</h3>
         <p className="mt-1 text-xs text-slate-500">{t("slots_sub")}</p>
+        {team && team.meeting_mode !== "indifferent" && (
+          <p className="mt-2 rounded-lg bg-brand-50 px-2.5 py-1.5 text-xs font-medium text-brand-700">{t("slots_mode", { mode: t(MODE_KEY[team.meeting_mode]) })}</p>
+        )}
         <div className="mt-3"><AvatarStack users={group.members} /></div>
         <form className="mt-4 space-y-3" onSubmit={(e) => { e.preventDefault(); search.mutate(); }}>
           <div className="grid grid-cols-2 gap-2">
@@ -115,6 +120,7 @@ export default function SlotsTab({ group }: { group: Group }) {
                       <div>
                         <p className="font-semibold tabular-nums text-slate-800">{fmtTime(s.start)} – {fmtTime(s.end)}</p>
                         <p className="text-xs text-emerald-600">{t("free_for_all", { d: fmtDuration(minutesBetween(s.start, s.end)) })}</p>
+                        {s.ideal && <span className="mt-1 inline-flex rounded-full bg-emerald-500 px-2 py-0.5 text-[10px] font-bold uppercase text-white">★ {t("slot_ideal")}</span>}
                       </div>
                       <Button size="sm" onClick={() => setMeeting({ slot: s, title: t("meeting_default"), time: toTimeInput(new Date(s.start)) })}>
                         <CalendarCheck2 className="h-3.5 w-3.5" /> {t("create_meeting")}

@@ -1,75 +1,98 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { ArrowLeft, CheckCircle2, RefreshCw, Sparkles } from "lucide-react";
-import { useMemo, useState } from "react";
+import { ArrowDown, ArrowLeft, ArrowUp, CheckCircle2, Lightbulb, Plus, Send, Sparkles, Trash2, Wand2 } from "lucide-react";
+import { useMemo, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { api, type Group, type PlannedTask, type ProjectType } from "../../api";
+import { surveyApi, type Group, type ProjectType, type Reason, type Skill, type TaskDraft } from "../../api";
 import { Avatar, Button, Card } from "../../components/ui";
 import { useI18n } from "../../i18n";
 import { PROJECT_TYPES } from "../../lib/constants";
-import { addDays, fmtDate, fmtDay, fromInputs, toDateInput, toLocalISO } from "../../lib/dates";
+import { addDays, fmtDay, fromInputs, toDateInput, toLocalISO } from "../../lib/dates";
+import { SKILLS, reasonText, skillKey } from "../../lib/survey";
+
+type Row = { uid: number; title: string; skill: Skill | null; est_hours: number; due: string; assignee_id: number | null; reasons?: Reason[] };
+let nextUid = 1;
 
 export default function PlannerTab({ group }: { group: Group }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const { t, tErr, lang } = useI18n();
+  const [step, setStep] = useState<1 | 2>(1);
   const [title, setTitle] = useState("");
   const [type, setType] = useState<ProjectType>("rapport");
   const [date, setDate] = useState(toDateInput(addDays(new Date(), 14)));
   const [time, setTime] = useState("23:59");
-  const [hours, setHours] = useState("");
-  const [tasks, setTasks] = useState<PlannedTask[] | null>(null);
+  const [rows, setRows] = useState<Row[]>([]);
+  const [newTitle, setNewTitle] = useState("");
+  const [showSugg, setShowSugg] = useState(false);
 
   const deadline = () => toLocalISO(fromInputs(date, time));
+  const { data: suggestions = [] } = useQuery({
+    queryKey: ["suggestions", group.id, type, lang],
+    queryFn: () => surveyApi.suggestions(group.id, type, lang),
+    enabled: step === 2,
+  });
 
-  const preview = useMutation({
-    mutationFn: () => api.projects.preview(group.id, {
-      title, type, deadline: deadline(), total_hours: hours ? Number(hours) : undefined, lang,
-    }),
-    onSuccess: (r) => setTasks(r.tasks),
+  const toDrafts = (): TaskDraft[] => rows.map((r, i) => ({
+    title: r.title.trim(), skill: r.skill, est_hours: r.est_hours, assignee_id: r.assignee_id,
+    due: r.due ? toLocalISO(fromInputs(r.due, "23:59")) : null, order: i,
+  }));
+
+  const assign = useMutation({
+    mutationFn: () => surveyApi.assign(group.id, deadline(), toDrafts()),
+    onSuccess: (res) => {
+      setRows(rows.map((r, i) => ({ ...r, assignee_id: res.tasks[i].assignee_id ?? null, due: res.tasks[i].due.slice(0, 10), reasons: res.tasks[i].reasons })));
+      toast.success(t("pl_auto_done"));
+    },
     onError: (e) => toast.error(tErr(e)),
   });
 
   const create = useMutation({
-    mutationFn: () => api.projects.create(group.id, { title, type, deadline: deadline(), tasks: tasks! }),
-    onSuccess: (p) => {
-      qc.invalidateQueries({ queryKey: ["projects", group.id] });
-      qc.invalidateQueries({ queryKey: ["events"] });
-      toast.success(t("plan_validated"));
+    mutationFn: (status: "draft" | "active") =>
+      surveyApi.createProject(group.id, { title, type, deadline: deadline(), tasks: toDrafts(), status }),
+    onSuccess: (p, status) => {
+      ["projects", "events", "pending"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+      toast.success(status === "draft" ? t("pl_draft_created") : t("plan_validated"));
       navigate(`/projets/${p.id}`);
     },
     onError: (e) => toast.error(tErr(e)),
   });
 
-  // Charge par membre, recalculée à chaque réassignation
   const load = useMemo(() => {
     const m = new Map(group.members.map((u) => [u.id, 0]));
-    tasks?.forEach((x) => x.assignee_id != null && m.set(x.assignee_id, (m.get(x.assignee_id) ?? 0) + x.est_hours));
+    rows.forEach((r) => r.assignee_id != null && m.set(r.assignee_id, (m.get(r.assignee_id) ?? 0) + r.est_hours));
     return m;
-  }, [tasks, group.members]);
+  }, [rows, group.members]);
   const maxLoad = Math.max(1, ...load.values());
-  const totalHours = tasks?.reduce((s, x) => s + x.est_hours, 0) ?? 0;
+  const totalHours = rows.reduce((s, r) => s + r.est_hours, 0);
 
-  const phases = useMemo(() => {
-    const out: { phase: string; items: { task: PlannedTask; i: number }[] }[] = [];
-    tasks?.forEach((task, i) => {
-      const last = out[out.length - 1];
-      if (last && last.phase === task.phase) last.items.push({ task, i });
-      else out.push({ phase: task.phase, items: [{ task, i }] });
-    });
-    return out;
-  }, [tasks]);
+  const update = (uid: number, patch: Partial<Row>) => setRows(rows.map((r) => (r.uid === uid ? { ...r, ...patch, reasons: patch.assignee_id !== undefined ? undefined : r.reasons } : r)));
+  const move = (i: number, d: -1 | 1) => {
+    const j = i + d;
+    if (j < 0 || j >= rows.length) return;
+    const next = [...rows];
+    [next[i], next[j]] = [next[j], next[i]];
+    setRows(next);
+  };
+  const addRow = (r: Partial<Row> & { title: string }) =>
+    setRows((prev) => [...prev, { uid: nextUid++, skill: null, est_hours: 2, due: "", assignee_id: null, ...r }]);
+  const added = new Set(rows.map((r) => r.title));
 
-  const reassign = (i: number, assignee: string) =>
-    setTasks((prev) => prev!.map((x, j) => (j === i ? { ...x, assignee_id: assignee ? Number(assignee) : null } : x)));
+  function submitNew(e: FormEvent) {
+    e.preventDefault();
+    if (newTitle.trim()) { addRow({ title: newTitle.trim() }); setNewTitle(""); }
+  }
+  function guard(fn: () => void) {
+    if (!rows.length || rows.some((r) => !r.title.trim())) return toast.error(t("pl_no_tasks"));
+    fn();
+  }
 
-  if (!tasks) {
+  if (step === 1) {
     return (
       <Card className="mx-auto max-w-2xl p-6">
         <h3 className="flex items-center gap-2 text-lg font-semibold text-slate-900"><Sparkles className="h-5 w-5 text-brand-600" /> {t("planner_title")}</h3>
-        <p className="mt-1 text-sm text-slate-500">{t("planner_sub", { n: group.members.length })}</p>
-        <form className="mt-6 space-y-5" onSubmit={(e) => { e.preventDefault(); preview.mutate(); }}>
+        <form className="mt-6 space-y-5" onSubmit={(e) => { e.preventDefault(); setStep(2); }}>
           <div>
             <label className="label">{t("project_name")}</label>
             <input className="input" required value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("project_name_ph")} />
@@ -88,7 +111,7 @@ export default function PlannerTab({ group }: { group: Group }) {
               ))}
             </div>
           </div>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label className="label">{t("due_date")}</label>
               <input type="date" className="input" required value={date} min={toDateInput(new Date())} onChange={(e) => setDate(e.target.value)} />
@@ -98,69 +121,97 @@ export default function PlannerTab({ group }: { group: Group }) {
               <label className="label">{t("due_time")}</label>
               <input type="time" className="input" required value={time} onChange={(e) => setTime(e.target.value)} />
             </div>
-            <div>
-              <label className="label">{t("total_hours")}</label>
-              <input type="number" min={1} max={500} className="input" value={hours} onChange={(e) => setHours(e.target.value)} placeholder={t("auto")} />
-            </div>
           </div>
-          <Button type="submit" className="w-full" loading={preview.isPending}><Sparkles className="h-4 w-4" /> {t("generate")}</Button>
+          <Button type="submit" className="w-full">{t("next")}</Button>
         </form>
       </Card>
     );
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
-      <div className="space-y-4">
+    <div className="grid gap-6 lg:grid-cols-[1fr_290px]">
+      <div className="min-w-0 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-lg font-semibold text-slate-900">{title}</h3>
-            <p className="text-sm text-slate-500">{t("plan_summary", { n: tasks.length, h: totalHours, date: fmtDate(deadline()) })}</p>
+            <h3 className="text-lg font-semibold text-slate-900">{title} · {t("pl_step_tasks")}</h3>
+            <p className="text-sm text-slate-500">{t("pl_tasks_help")}</p>
           </div>
           <div className="flex gap-2">
-            <Button variant="ghost" onClick={() => setTasks(null)}><ArrowLeft className="h-4 w-4" /> {t("edit")}</Button>
-            <Button variant="secondary" onClick={() => preview.mutate()} loading={preview.isPending}><RefreshCw className="h-4 w-4" /> {t("regenerate")}</Button>
+            <Button variant="ghost" onClick={() => setStep(1)}><ArrowLeft className="h-4 w-4" /> {t("back")}</Button>
+            <Button variant={showSugg ? "primary" : "secondary"} onClick={() => setShowSugg(!showSugg)}><Lightbulb className="h-4 w-4" /> {t("pl_suggestions")}</Button>
           </div>
         </div>
 
-        {phases.map(({ phase, items }, pi) => (
-          <Card key={phase + pi} className="overflow-hidden">
-            <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-4 py-2.5">
-              <p className="text-sm font-semibold text-slate-700">
-                <span className="mr-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-brand-600 text-[11px] text-onbrand">{pi + 1}</span>
-                {phase}
-              </p>
-              <p className="text-xs text-slate-500">{fmtDate(items[0].task.start)} → {fmtDate(items[0].task.due)}</p>
+        {showSugg && (
+          <Card className="p-4">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <p className="text-sm text-slate-500">{t("pl_suggestions_help")}</p>
+              <Button size="sm" variant="secondary" onClick={() => suggestions.filter((s) => !added.has(s.title)).forEach((s) =>
+                addRow({ title: s.title, skill: s.skill, est_hours: s.est_hours }))}>{t("pl_add_all")}</Button>
             </div>
-            <ul className="divide-y divide-slate-100">
-              {items.map(({ task, i }) => {
-                const assignee = group.members.find((m) => m.id === task.assignee_id);
+            <div className="flex flex-wrap gap-1.5">
+              {suggestions.map((s) => {
+                const isAdded = added.has(s.title);
                 return (
-                  <li key={i} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-slate-800">{task.title}</p>
-                      <p className="text-xs text-slate-500">{task.est_hours} h</p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {assignee ? <Avatar user={assignee} size={6} /> : <span className="h-6 w-6 rounded-full bg-slate-200" />}
-                      <select className="input w-44 py-1.5" value={task.assignee_id ?? ""} onChange={(e) => reassign(i, e.target.value)}
-                        aria-label={t("responsible_of", { title: task.title })}>
-                        <option value="">{t("nobody")}</option>
-                        {group.members.map((m) => <option key={m.id} value={m.id}>{m.display_name}</option>)}
-                      </select>
-                    </div>
-                  </li>
+                  <button key={s.title} disabled={isAdded} onClick={() => addRow({ title: s.title, skill: s.skill, est_hours: s.est_hours })}
+                    className={clsx("flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium ring-1 ring-inset transition",
+                      isAdded ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : "text-slate-700 ring-slate-300 hover:bg-slate-100")}>
+                    {isAdded ? "✓" : <Plus className="h-3 w-3" />} {s.title} <span className="text-slate-400">· {s.est_hours} h</span>
+                  </button>
                 );
               })}
-            </ul>
+            </div>
           </Card>
-        ))}
+        )}
+
+        <Card className="divide-y divide-slate-100">
+          {rows.map((r, i) => {
+            const assignee = group.members.find((m) => m.id === r.assignee_id);
+            return (
+              <div key={r.uid} className="space-y-2 px-4 py-3">
+                <div className="flex items-center gap-2">
+                  <input className="input flex-1 py-1.5 font-medium" value={r.title} onChange={(e) => update(r.uid, { title: e.target.value })} />
+                  <button onClick={() => move(i, -1)} title={t("move_up")} className="rounded p-1 text-slate-400 hover:bg-slate-100 disabled:opacity-30" disabled={i === 0}><ArrowUp className="h-4 w-4" /></button>
+                  <button onClick={() => move(i, 1)} title={t("move_down")} className="rounded p-1 text-slate-400 hover:bg-slate-100 disabled:opacity-30" disabled={i === rows.length - 1}><ArrowDown className="h-4 w-4" /></button>
+                  <button onClick={() => setRows(rows.filter((x) => x.uid !== r.uid))} title={t("delete")} className="rounded p-1 text-slate-300 hover:bg-rose-50 hover:text-rose-500"><Trash2 className="h-4 w-4" /></button>
+                </div>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <select className="input py-1.5 text-xs" value={r.skill ?? ""} onChange={(e) => update(r.uid, { skill: (e.target.value || null) as Skill | null })} aria-label={t("pl_skill")}>
+                    <option value="">{t("pl_skill")} —</option>
+                    {SKILLS.map((s) => <option key={s} value={s}>{t(skillKey(s))}</option>)}
+                  </select>
+                  <label className="flex items-center gap-1 text-xs text-slate-500">
+                    <input type="number" min={0.5} step={0.5} className="input py-1.5 text-xs" value={r.est_hours}
+                      onChange={(e) => update(r.uid, { est_hours: Math.max(0.5, Number(e.target.value) || 0.5) })} /> h
+                  </label>
+                  <input type="date" className="input py-1.5 text-xs" value={r.due} max={date} title={t("pl_due")}
+                    onChange={(e) => update(r.uid, { due: e.target.value })} />
+                  <div className="flex items-center gap-1.5">
+                    {assignee ? <Avatar user={assignee} size={6} /> : <span className="h-6 w-6 shrink-0 rounded-full bg-slate-200" />}
+                    <select className="input py-1.5 text-xs" value={r.assignee_id ?? ""} aria-label={t("pl_owner")}
+                      onChange={(e) => update(r.uid, { assignee_id: e.target.value ? Number(e.target.value) : null })}>
+                      <option value="">{t("nobody")}</option>
+                      {group.members.map((m) => <option key={m.id} value={m.id}>{m.display_name}</option>)}
+                    </select>
+                  </div>
+                </div>
+                {r.reasons && r.reasons.length > 0 && (
+                  <p className="text-xs text-brand-700">💡 {r.reasons.map((x) => reasonText(x, t)).join(" · ")}</p>
+                )}
+              </div>
+            );
+          })}
+          <form onSubmit={submitNew} className="flex gap-2 px-4 py-3">
+            <input className="input flex-1" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder={t("pl_task_ph")} />
+            <Button type="submit" variant="secondary"><Plus className="h-4 w-4" /> {t("pl_add_task")}</Button>
+          </form>
+        </Card>
       </div>
 
-      <div className="lg:sticky lg:top-6 lg:self-start">
+      <div className="space-y-4 lg:sticky lg:top-6 lg:self-start">
         <Card className="p-5">
           <h4 className="text-sm font-semibold text-slate-800">{t("load_per_member")}</h4>
-          <p className="mb-4 text-xs text-slate-500">{t("load_live")}</p>
+          <p className="mb-4 text-xs text-slate-500">{rows.length} · {totalHours} h</p>
           <div className="space-y-3">
             {group.members.map((m) => {
               const h = load.get(m.id) ?? 0;
@@ -177,10 +228,18 @@ export default function PlannerTab({ group }: { group: Group }) {
               );
             })}
           </div>
-          <Button className="mt-6 w-full" onClick={() => create.mutate()} loading={create.isPending}>
-            <CheckCircle2 className="h-4 w-4" /> {t("validate_plan")}
+          <Button variant="secondary" className="mt-5 w-full" loading={assign.isPending} onClick={() => guard(() => assign.mutate())}>
+            <Wand2 className="h-4 w-4" /> {t("pl_auto")}
           </Button>
-          <p className="mt-2 text-center text-xs text-slate-500">{t("validate_note")}</p>
+        </Card>
+        <Card className="space-y-2 p-5">
+          <Button className="w-full" loading={create.isPending && create.variables === "draft"} onClick={() => guard(() => create.mutate("draft"))}>
+            <Send className="h-4 w-4" /> {t("pl_send_survey")}
+          </Button>
+          <p className="text-center text-xs text-slate-500">{t("pl_send_survey_help")}</p>
+          <Button variant="secondary" className="w-full" loading={create.isPending && create.variables === "active"} onClick={() => guard(() => create.mutate("active"))}>
+            <CheckCircle2 className="h-4 w-4" /> {t("pl_validate_now")}
+          </Button>
         </Card>
       </div>
     </div>

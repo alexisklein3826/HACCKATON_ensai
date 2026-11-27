@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { ArrowRight, Check, ListChecks, Users } from "lucide-react";
+import { ArrowRight, Check, ClipboardList, ListChecks, Users } from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import { api, personalApi, type CalEvent, type PersonalTask } from "../api";
+import { api, personalApi, surveyApi, type CalEvent, type PersonalTask } from "../api";
 import { useAuth } from "../auth";
 import { AvatarStack, Card, EmptyState, Spinner } from "../components/ui";
 import { useI18n } from "../i18n";
@@ -81,6 +81,8 @@ export default function Dashboard() {
   const firstName = user?.display_name.split(" ")[0] ?? "";
 
   // Travail personnel : à faire triées par échéance (retards d'abord), priorité en départage
+  const { data: pending = [] } = useQuery({ queryKey: ["pending"], queryFn: surveyApi.pending });
+  const { data: profile } = useQuery({ queryKey: ["profile"], queryFn: surveyApi.profile });
   const todo = personal.filter((x) => !x.done)
     .sort((a, b) => new Date(a.due).getTime() - new Date(b.due).getTime() || PRIORITY[a.priority].rank - PRIORITY[b.priority].rank);
 
@@ -92,6 +94,25 @@ export default function Dashboard() {
         </h1>
         <p className="mt-1 text-sm capitalize text-slate-500">{fmtDayLong(now)}</p>
       </div>
+
+      {pending.map((p) => (
+        <Card key={p.project_id} className="mb-3 flex flex-wrap items-center gap-3 border-brand-300 bg-brand-50 p-4">
+          <ClipboardList className="h-5 w-5 text-brand-700" />
+          <p className="flex-1 text-sm font-medium text-brand-700">{t("pending_banner", { title: p.project_title })} · {p.group_name}</p>
+          <Link to={`/projets/${p.project_id}`} className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-onbrand">{t("pending_cta")}</Link>
+        </Card>
+      ))}
+      {(() => {
+        // Pic de forme selon le chronotype déclaré
+        const h = now.getHours();
+        const peak = profile?.exists && ((profile.chronotype === "matin" && h >= 8 && h < 12) || (profile.chronotype === "soir" && h >= 18 && h < 23));
+        const next = todo[0]?.title ?? upcoming.find((e) => e.kind === "tache")?.title;
+        return peak && next ? (
+          <p className="mb-4 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-700">
+            {t(profile!.chronotype === "matin" ? "peak_matin" : "peak_soir", { title: next })}
+          </p>
+        ) : null;
+      })()}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="p-5">

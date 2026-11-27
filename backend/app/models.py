@@ -2,6 +2,7 @@
 from datetime import datetime
 from typing import Optional
 
+from sqlalchemy import JSON, Column
 from sqlmodel import Field, SQLModel
 
 
@@ -38,6 +39,8 @@ class Project(SQLModel, table=True):
     deadline: datetime
     type: str  # rapport | oral | code | mixte
     created_at: datetime = Field(default_factory=datetime.now)
+    status: str = "active"  # draft (questionnaire en cours) | active
+    created_by: Optional[int] = Field(default=None, foreign_key="users.id")
 
 
 class Task(SQLModel, table=True):
@@ -52,6 +55,7 @@ class Task(SQLModel, table=True):
     due: datetime
     status: str = "todo"  # todo | doing | done
     order: int = 0
+    skill: Optional[str] = None  # code | stats | redaction | oral | biblio | forme
 
 
 class Event(SQLModel, table=True):
@@ -98,3 +102,37 @@ class PersonalTask(SQLModel, table=True):
     done_at: Optional[datetime] = None
     focus_minutes: int = 0  # temps cumulé en sessions Pomodoro
     created_at: datetime = Field(default_factory=datetime.now)
+
+
+class UserProfile(SQLModel, table=True):
+    """Questionnaire de compte : ce qui ne change pas d'un projet à l'autre."""
+    __tablename__ = "user_profiles"
+    user_id: int = Field(foreign_key="users.id", primary_key=True)
+    skills: dict = Field(default_factory=dict, sa_column=Column(JSON))  # {"code": 1..5, ...}
+    likes: list = Field(default_factory=list, sa_column=Column(JSON))  # compétences appréciées
+    avoids: list = Field(default_factory=list, sa_column=Column(JSON))  # compétences à éviter
+    availability: list = Field(default_factory=list, sa_column=Column(JSON))  # 7 listes de "matin"|"aprem"|"soir"
+    wake_week: str = "07:30"
+    sleep_week: str = "23:30"
+    wake_weekend: str = "09:30"
+    sleep_weekend: str = "00:30"
+    chronotype: str = "neutre"  # matin | soir | neutre
+    meeting_mode: str = "indifferent"  # presentiel | visio | indifferent
+    meeting_freq: str = "1/sem"  # 2/sem | 1/sem | 1/2sem | demande
+    contact: str = ""
+    updated_at: datetime = Field(default_factory=datetime.now)
+
+
+class ProjectAnswer(SQLModel, table=True):
+    """Questionnaire de projet : ce qui dépend du projet (une réponse par membre)."""
+    __tablename__ = "project_answers"
+    project_id: int = Field(foreign_key="projects.id", primary_key=True)
+    user_id: int = Field(foreign_key="users.id", primary_key=True)
+    wanted_tasks: list = Field(default_factory=list, sa_column=Column(JSON))  # ids de tâches
+    avoided_tasks: list = Field(default_factory=list, sa_column=Column(JSON))
+    role: Optional[str] = None  # compétence que je veux porter
+    max_hours_week: float = 6.0
+    target: str = "bien"  # valider | bien | max
+    unavailable: list = Field(default_factory=list, sa_column=Column(JSON))  # dates "AAAA-MM-JJ"
+    buffer_days: int = 2
+    updated_at: datetime = Field(default_factory=datetime.now)

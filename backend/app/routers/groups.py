@@ -1,15 +1,16 @@
 import secrets
 import string
 import uuid
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 
 from fastapi import APIRouter, HTTPException
 from sqlmodel import Session, select
 
 from app.deps import CurrentUser, SessionDep, group_members, require_member, user_read
-from app.models import Event, Group, Membership
+from app.models import Event, Group, Membership, UserProfile
 from app.schemas import EventRead, GroupIn, GroupRead, JoinIn, MeetingIn, SlotOut, SlotQuery
-from app.services.slots import free_slots
+from app.services.prefs import awake, intersect, preferred, prefs_of
+from app.services.slots import free_in_windows
 
 router = APIRouter(prefix="/groups", tags=["groupes"])
 
@@ -87,9 +88,32 @@ def common_slots(group_id: int, q: SlotQuery, session: SessionDep, user: Current
             select(Event).where(Event.owner_id.in_(member_ids), Event.end > q.start, Event.start < q.end)
         )
     ]
-    windows = free_slots(busy, q.start, q.end, timedelta(minutes=q.duration_minutes),
-                         q.day_start_hour, q.day_end_hour)
-    return [SlotOut(start=s, end=e) for s, e in windows[:MAX_SLOTS]]
+    prefs = [prefs_of(session.get(UserProfile, mid)) for mid in member_ids]
+    with_profile = [p for p in prefs if p.has_profile]
+    duration = timedelta(minutes=q.duration_minutes)
+
+    def day_window(d):
+        end = (datetime.combine(d + timedelta(days=1), time(0)) if q.day_end_hour >= 24
+               else datetime.combine(d, time(q.day_end_hour)))
+        w = [(datetime.combine(d, time(q.day_start_hour)), end)]
+        for p in with_profile:  # personne n'est réveillé ? pas de réunion
+            w = intersect(w, [awake(p, d)])
+        return intersect(w, [(q.start, q.end)])
+
+    days, d = [], q.start.date()
+    while d <= q.end.date():
+        days.append(d)
+        d += timedelta(days=1)
+    out = []
+    for s, e in free_in_windows(busy, [w for day in days for w in day_window(day)], duration):
+        ideal = None
+        if with_profile and len(with_profile) == len(prefs):  # tout le monde a répondu
+            common = [(s, e)]
+            for p in prefs:
+                common = intersect(common, preferred(p, s.date()))
+            ideal = next((c for c in common if c[1] - c[0] >= duration), None)
+        out.append(SlotOut(start=ideal[0] if ideal else s, end=e, ideal=ideal is not None))
+    return out[:MAX_SLOTS]
 
 
 @router.post("/{group_id}/meetings", response_model=list[EventRead], status_code=201)

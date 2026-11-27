@@ -1,11 +1,13 @@
 """Schémas d'entrée/sortie de l'API (voir docs/API.md)."""
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal, Optional
 
 from pydantic import BaseModel, Field, model_validator
 
 EventKind = Literal["cours", "perso", "reunion", "tache"]
 ProjectType = Literal["rapport", "oral", "code", "mixte"]
+Skill = Literal["code", "stats", "redaction", "oral", "biblio", "forme"]
+Period = Literal["matin", "aprem", "soir"]
 SlotType = Literal["cm", "td", "tp", "perso", "sport", "groupe", "reunion", "autre"]
 Color = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
 TaskStatus = Literal["todo", "doing", "done"]
@@ -120,6 +122,7 @@ class SlotQuery(_Interval):
 class SlotOut(BaseModel):
     start: datetime
     end: datetime
+    ideal: bool = False  # dans les créneaux préférés de tous
 
 
 class MeetingIn(_Interval):
@@ -159,11 +162,24 @@ class PlanPreview(BaseModel):
     load: list[MemberLoad]
 
 
+class TaskDraft(BaseModel):
+    """Tâche saisie à la main (responsable et dates facultatifs : complétés par la répartition)."""
+    title: str = Field(min_length=1, max_length=200)
+    phase: str = ""
+    skill: Optional[Skill] = None
+    est_hours: float = Field(gt=0, le=200)
+    assignee_id: Optional[int] = None
+    start: Optional[datetime] = None
+    due: Optional[datetime] = None
+    order: int = 0
+
+
 class ProjectCreate(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     deadline: datetime
     type: ProjectType = "rapport"
-    tasks: list[PlannedTask] = Field(min_length=1)
+    tasks: list[TaskDraft] = Field(min_length=1)
+    status: Literal["draft", "active"] = "active"  # draft : questionnaire d'équipe avant répartition
 
 
 class TaskRead(BaseModel):
@@ -177,6 +193,7 @@ class TaskRead(BaseModel):
     due: datetime
     status: str
     order: int
+    skill: Optional[str] = None
 
 
 class TaskUpdate(BaseModel):
@@ -192,6 +209,8 @@ class ProjectRead(BaseModel):
     deadline: datetime
     type: str
     created_at: datetime
+    status: str = "active"
+    created_by: Optional[int] = None
     tasks: list[TaskRead]
 
 
@@ -265,3 +284,113 @@ class PersonalTaskRead(BaseModel):
     done_at: Optional[datetime]
     focus_minutes: int
     created_at: datetime
+
+
+# --- Tâches à la main, suggestions, répartition -------------------------------
+class SuggestedTask(BaseModel):
+    title: str
+    phase: str
+    skill: Optional[str]
+    est_hours: float
+
+
+class AssignIn(BaseModel):
+    deadline: datetime
+    tasks: list[TaskDraft] = Field(min_length=1)
+
+
+class AssignedTask(TaskDraft):
+    start: datetime
+    due: datetime
+    reasons: list[dict] = []
+
+
+class AssignOut(BaseModel):
+    tasks: list[AssignedTask]
+    load: list[MemberLoad]
+    buffer_days: int
+
+
+# --- Questionnaires -----------------------------------------------------------
+_HHMM = r"^([01]\d|2[0-3]):[0-5]\d$"
+
+
+class ProfileIn(BaseModel):
+    skills: dict[Skill, int] = {}
+    likes: list[Skill] = []
+    avoids: list[Skill] = []
+    availability: list[list[Period]] = Field(default_factory=lambda: [[] for _ in range(7)], min_length=7, max_length=7)
+    wake_week: str = Field(default="07:30", pattern=_HHMM)
+    sleep_week: str = Field(default="23:30", pattern=_HHMM)
+    wake_weekend: str = Field(default="09:30", pattern=_HHMM)
+    sleep_weekend: str = Field(default="00:30", pattern=_HHMM)
+    chronotype: Literal["matin", "soir", "neutre"] = "neutre"
+    meeting_mode: Literal["presentiel", "visio", "indifferent"] = "indifferent"
+    meeting_freq: Literal["2/sem", "1/sem", "1/2sem", "demande"] = "1/sem"
+    contact: str = Field(default="", max_length=80)
+
+    @model_validator(mode="after")
+    def _stars(self):
+        if any(not 1 <= v <= 5 for v in self.skills.values()):
+            raise ValueError("les compétences sont notées de 1 à 5")
+        return self
+
+
+class ProfileOut(ProfileIn):
+    exists: bool
+
+
+class AnswerIn(BaseModel):
+    wanted_tasks: list[int] = []
+    avoided_tasks: list[int] = []
+    role: Optional[Skill] = None
+    max_hours_week: float = Field(default=6, gt=0, le=60)
+    target: Literal["valider", "bien", "max"] = "bien"
+    unavailable: list[date] = []
+    buffer_days: int = Field(default=2, ge=0, le=30)
+
+
+class AnswerOut(AnswerIn):
+    exists: bool
+
+
+class MemberAnswerStatus(BaseModel):
+    user: UserRead
+    answered: bool
+    has_profile: bool
+
+
+class Charter(BaseModel):
+    meeting_freq: str
+    meeting_mode: str
+    targets: dict[str, int]  # {"valider": 1, "bien": 1, "max": 1}
+    divergent: bool
+    buffer_days: int
+    internal_deadline: datetime
+    capacity_week: float  # somme des heures max / semaine
+
+
+class AnswersOverview(BaseModel):
+    members: list[MemberAnswerStatus]
+    charter: Charter
+
+
+class TeamMember(BaseModel):
+    user: UserRead
+    profile: Optional[ProfileIn]
+    role: Optional[str]  # compétence suggérée
+
+
+class TeamOut(BaseModel):
+    members: list[TeamMember]
+    heat: list[list[int]]  # 7 x 3 : nb de membres qui aiment travailler sur ce créneau
+    meeting_mode: str
+    meeting_freq: str
+
+
+class PendingSurvey(BaseModel):
+    project_id: int
+    project_title: str
+    group_id: int
+    group_name: str
+    status: str

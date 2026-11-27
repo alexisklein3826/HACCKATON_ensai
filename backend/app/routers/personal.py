@@ -4,8 +4,10 @@ from fastapi import APIRouter, HTTPException
 from sqlmodel import Session, select
 
 from app.deps import CurrentUser, SessionDep
-from app.models import PersonalTask
-from app.schemas import FocusIn, PersonalTaskIn, PersonalTaskRead, PersonalTaskUpdate
+from app.models import Event, PersonalTask, UserProfile
+from app.schemas import EventRead, FocusIn, PersonalTaskIn, PersonalTaskRead, PersonalTaskUpdate
+from app.services.planner import place_sessions
+from app.services.prefs import awake, chrono_rank, preferred, prefs_of
 
 router = APIRouter(prefix="/personal-tasks", tags=["travail personnel"])
 
@@ -61,3 +63,30 @@ def add_focus(task_id: int, data: FocusIn, session: SessionDep, user: CurrentUse
     session.commit()
     session.refresh(t)
     return t
+
+
+@router.post("/{task_id}/schedule", response_model=list[EventRead], status_code=201)
+def schedule_task(task_id: int, session: SessionDep, user: CurrentUser):
+    """Réserve du temps dans l'agenda avant l'échéance, en respectant sommeil, créneaux préférés et chronotype."""
+    t = _own(session, task_id, user.id)
+    start = datetime.now().replace(second=0, microsecond=0)
+    if t.due <= start:
+        raise HTTPException(409, "Aucun créneau libre avant l'échéance")
+    busy = [(e.start, e.end) for e in session.exec(
+        select(Event).where(Event.owner_id == user.id, Event.end > start, Event.start < t.due))]
+    prefs = prefs_of(session.get(UserProfile, user.id))
+    sessions = place_sessions(
+        t.est_minutes / 60, start, t.due, busy,
+        allowed=(lambda d: [awake(prefs, d)]) if prefs.has_profile else None,
+        preferred=(lambda d: preferred(prefs, d)) if prefs.has_profile else None,
+        rank=lambda dt: chrono_rank(prefs, dt),
+    )
+    if not sessions:
+        raise HTTPException(409, "Aucun créneau libre avant l'échéance")
+    events = [Event(owner_id=user.id, title=t.title, start=s, end=e, kind="perso", slot_type="perso", subject=t.subject)
+              for s, e in sessions]
+    session.add_all(events)
+    session.commit()
+    for e in events:
+        session.refresh(e)
+    return events

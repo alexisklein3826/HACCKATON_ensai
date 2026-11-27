@@ -6,7 +6,9 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
 import { api, type Alert, type Group, type Task, type TaskStatus } from "../api";
+import ProjectSurveyPanel from "../components/ProjectSurveyPanel";
 import ScheduleGauge from "../components/ScheduleGauge";
+import { useAuth } from "../auth";
 import { Avatar, Button, Card, Modal, PageHeader, ProgressBar, Spinner } from "../components/ui";
 import { useI18n, type Key } from "../i18n";
 import { PROJECT_TYPES, SCHEDULE_STATUS, STATUS } from "../lib/constants";
@@ -53,6 +55,7 @@ export default function ProjectPage() {
   const qc = useQueryClient();
   const { theme } = useTheme();
   const { t, tErr } = useI18n();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -104,6 +107,8 @@ export default function ProjectPage() {
         subtitle={`${ty.emoji} ${t("project_sub", { type: t(ty.label), date: fmtDate(project.deadline), left })}`}
         actions={<Button variant="ghost" className="text-rose-600 hover:bg-rose-50" onClick={() => setConfirmDelete(true)}><Trash2 className="h-4 w-4" /> {t("delete")}</Button>}
       />
+
+      {user && <ProjectSurveyPanel project={project} me={user.id} />}
 
       {health && w && (
         <div className="mb-8 grid gap-4 lg:grid-cols-2">

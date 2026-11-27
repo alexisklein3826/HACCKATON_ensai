@@ -100,3 +100,22 @@ def free_slots(
             result.append((cursor, we))
         day += timedelta(days=1)
     return result
+
+
+def free_in_windows(busy: list[Interval], windows: list[Interval], min_duration: timedelta) -> list[Interval]:
+    """Parties libres (>= min_duration) de fenêtres quelconques (ex. heures d'éveil d'un jour)."""
+    busy = merge_intervals(busy)
+    result: list[Interval] = []
+    for ws, we in merge_intervals(windows):
+        cursor = ws
+        for bs, be in busy:
+            if cursor >= we:
+                break
+            if be <= cursor or bs >= we:
+                continue
+            if bs - cursor >= min_duration:
+                result.append((cursor, bs))
+            cursor = max(cursor, be)
+        if we - cursor >= min_duration:
+            result.append((cursor, we))
+    return result
