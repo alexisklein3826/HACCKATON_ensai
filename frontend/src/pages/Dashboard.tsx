@@ -155,20 +155,13 @@ export default function Dashboard() {
           </div>
           {/* Choix du jour : aujourd'hui, demain, puis les jours suivants */}
           <div className="-mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-1">
-            {Array.from({ length: 7 }, (_, i) => {
+            {Array.from({ length: 5 }, (_, i) => {
               const d = addDays(today, i);
-              const n = (events ?? []).filter((e) => e.slot_type !== "autre" && sameDay(new Date(e.start), d)
-                && (i > 0 || new Date(e.end) > now)).length;
               return (
                 <button key={i} onClick={() => setDayOffset(i)}
-                  className={clsx("flex shrink-0 flex-col items-center rounded-xl px-3 py-1.5 text-xs font-semibold ring-1 ring-inset transition",
+                  className={clsx("shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold capitalize ring-1 ring-inset transition",
                     dayOffset === i ? "bg-brand-600 text-onbrand ring-brand-600" : "text-slate-600 ring-slate-200 hover:bg-slate-100")}>
-                  <span className="capitalize">
-                    {i === 0 ? t("today") : i === 1 ? t("due_tomorrow") : fmtDay(d).split(" ")[0]}
-                  </span>
-                  <span className={clsx("text-[10px] font-medium", dayOffset === i ? "opacity-80" : "text-slate-400")}>
-                    {String(d.getDate()).padStart(2, "0")}/{String(d.getMonth() + 1).padStart(2, "0")} · {n}
-                  </span>
+                  {i === 0 ? t("today") : i === 1 ? t("due_tomorrow") : fmtDay(d).split(" ")[0]}
                 </button>
               );
             })}
