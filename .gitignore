@@ -24,3 +24,8 @@ data/raw/
 Thumbs.db
 .vscode/
 .idea/
+
+# App
+backend/uploads/
+backend/*.db
+backend/seed_data/

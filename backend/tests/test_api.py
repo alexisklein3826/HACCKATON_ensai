@@ -1,0 +1,81 @@
+from datetime import datetime, timedelta
+
+from conftest import register
+
+from app.services.ics import build_ics
+
+
+def test_auth_flow(client):
+    a = register(client, "lea")
+    assert client.get("/api/auth/me", headers=a["h"]).json()["username"] == "lea"
+    assert client.post("/api/auth/register", json={"username": "lea", "password": "secret12",
+                                                   "display_name": "X"}).status_code == 409
+    assert client.post("/api/auth/login", json={"username": "lea", "password": "bad"}).status_code == 401
+    assert client.post("/api/auth/login", json={"username": "LEA", "password": "secret12"}).status_code == 200
+    assert client.get("/api/auth/me").status_code == 401
+
+
+def test_ics_import_dedup(client):
+    a = register(client, "lea")
+    s = datetime(2026, 12, 1, 8, 30)
+    ics = build_ics([{"uid": "c1", "title": "Stat", "start": s, "end": s + timedelta(hours=1, minutes=30)}])
+    r = client.post("/api/events/import-ics", headers=a["h"], files={"file": ("edt.ics", ics, "text/calendar")})
+    assert r.json() == {"imported": 1, "skipped": 0}
+    r = client.post("/api/events/import-ics", headers=a["h"], files={"file": ("edt.ics", ics, "text/calendar")})
+    assert r.json() == {"imported": 0, "skipped": 1}
+    evs = client.get("/api/events", headers=a["h"]).json()
+    assert evs[0]["kind"] == "cours" and evs[0]["start"] == "2026-12-01T08:30:00"
+    bad = client.post("/api/events/import-ics", headers=a["h"], files={"file": ("x.ics", b"nope", "text/calendar")})
+    assert bad.status_code == 400
+
+
+def test_group_slots_meeting_project_files(client):
+    a, b = register(client, "lea"), register(client, "hugo")
+    g = client.post("/api/groups", headers=a["h"], json={"name": "Groupe 7"}).json()
+    assert client.get(f"/api/groups/{g['id']}", headers=b["h"]).status_code == 403
+    g = client.post("/api/groups/join", headers=b["h"], json={"invite_code": g["invite_code"].lower()}).json()
+    assert len(g["members"]) == 2
+
+    # créneaux communs : hugo occupé 10h-12h
+    day = (datetime.now() + timedelta(days=3)).replace(hour=0, minute=0, second=0, microsecond=0)
+    client.post("/api/events", headers=b["h"], json={"title": "Job", "start": (day + timedelta(hours=10)).isoformat(),
+                                                     "end": (day + timedelta(hours=12)).isoformat()})
+    slots = client.post(f"/api/groups/{g['id']}/slots", headers=a["h"], json={
+        "start": (day + timedelta(hours=8)).isoformat(), "end": (day + timedelta(hours=18)).isoformat(),
+        "duration_minutes": 60, "day_start_hour": 8, "day_end_hour": 18}).json()
+    assert [(s["start"][11:16], s["end"][11:16]) for s in slots] == [("08:00", "10:00"), ("12:00", "18:00")]
+
+    # réunion ajoutée dans les 2 agendas
+    m = client.post(f"/api/groups/{g['id']}/meetings", headers=a["h"], json={
+        "title": "Point", "start": slots[0]["start"], "end": (day + timedelta(hours=9)).isoformat()})
+    assert m.status_code == 201 and len(m.json()) == 2
+    assert any(e["kind"] == "reunion" for e in client.get("/api/events", headers=b["h"]).json())
+
+    # rétroplanning : aperçu -> réassignation -> validation
+    deadline = (datetime.now() + timedelta(days=10)).isoformat()
+    prev = client.post(f"/api/groups/{g['id']}/projects/plan-preview", headers=a["h"],
+                       json={"title": "Rapport", "deadline": deadline, "type": "rapport"}).json()
+    assert len(prev["load"]) == 2 and all(t["assignee_id"] for t in prev["tasks"])
+    tasks = prev["tasks"]
+    tasks[0]["assignee_id"] = b["user"]["id"]
+    p = client.post(f"/api/groups/{g['id']}/projects", headers=a["h"],
+                    json={"title": "Rapport", "deadline": deadline, "type": "rapport", "tasks": tasks})
+    assert p.status_code == 201, p.text
+    p = p.json()
+    assert p["tasks"][0]["assignee_id"] == b["user"]["id"]
+    assert any(e["kind"] == "tache" for e in client.get("/api/events", headers=b["h"]).json())
+
+    t = p["tasks"][0]
+    r = client.patch(f"/api/tasks/{t['id']}", headers=a["h"], json={"status": "done"})
+    assert r.json()["status"] == "done"
+    health = client.get(f"/api/projects/{p['id']}/health", headers=a["h"]).json()
+    assert health["progress"] > 0 and health["weather"] in {"soleil", "nuageux", "pluie"}
+
+    # fichiers
+    up = client.post(f"/api/groups/{g['id']}/files", headers=b["h"], data={"subject": "Éco"},
+                     files={"file": ("notes.txt", b"hello", "text/plain")})
+    assert up.status_code == 201
+    fid = up.json()["id"]
+    assert client.get(f"/api/groups/{g['id']}/files?q=note", headers=a["h"]).json()[0]["id"] == fid
+    assert client.get(f"/api/files/{fid}/download", headers=a["h"]).content == b"hello"
+    assert client.delete(f"/api/files/{fid}", headers=a["h"]).status_code == 204

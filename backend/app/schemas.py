@@ -1,0 +1,207 @@
+"""Schémas d'entrée/sortie de l'API (voir docs/API.md)."""
+from datetime import datetime
+from typing import Literal, Optional
+
+from pydantic import BaseModel, Field, model_validator
+
+EventKind = Literal["cours", "perso", "reunion", "tache"]
+ProjectType = Literal["rapport", "oral", "code", "mixte"]
+TaskStatus = Literal["todo", "doing", "done"]
+
+
+class _Interval(BaseModel):
+    @model_validator(mode="after")
+    def _check(self):
+        s, e = getattr(self, "start", None), getattr(self, "end", None)
+        if s is not None and e is not None and e <= s:
+            raise ValueError("end doit être après start")
+        return self
+
+
+# --- Auth -------------------------------------------------------------------
+class UserRead(BaseModel):
+    id: int
+    username: str
+    display_name: str
+    color: str
+
+
+class RegisterIn(BaseModel):
+    username: str = Field(min_length=3, max_length=30, pattern=r"^[a-zA-Z0-9_.-]+$")
+    password: str = Field(min_length=6, max_length=128)
+    display_name: str = Field(min_length=1, max_length=50)
+
+
+class LoginIn(BaseModel):
+    username: str
+    password: str
+
+
+class TokenOut(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: UserRead
+
+
+# --- Agenda -----------------------------------------------------------------
+class EventIn(_Interval):
+    title: str = Field(min_length=1, max_length=200)
+    start: datetime
+    end: datetime
+    kind: EventKind = "perso"
+    location: Optional[str] = None
+
+
+class EventUpdate(_Interval):
+    title: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    start: Optional[datetime] = None
+    end: Optional[datetime] = None
+    kind: Optional[EventKind] = None
+    location: Optional[str] = None
+
+
+class EventRead(BaseModel):
+    id: int
+    title: str
+    start: datetime
+    end: datetime
+    kind: str
+    location: Optional[str]
+    group_id: Optional[int]
+    task_id: Optional[int]
+
+
+class ImportResult(BaseModel):
+    imported: int
+    skipped: int
+
+
+# --- Groupes ----------------------------------------------------------------
+class GroupIn(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+
+
+class JoinIn(BaseModel):
+    invite_code: str
+
+
+class GroupRead(BaseModel):
+    id: int
+    name: str
+    invite_code: str
+    created_by: int
+    members: list[UserRead]
+
+
+class SlotQuery(_Interval):
+    start: datetime
+    end: datetime
+    duration_minutes: int = Field(default=60, ge=15, le=600)
+    day_start_hour: int = Field(default=8, ge=0, le=23)
+    day_end_hour: int = Field(default=22, ge=1, le=24)
+
+
+class SlotOut(BaseModel):
+    start: datetime
+    end: datetime
+
+
+class MeetingIn(_Interval):
+    title: str = Field(min_length=1, max_length=200)
+    start: datetime
+    end: datetime
+    location: Optional[str] = None
+
+
+# --- Projets / rétroplanning -----------------------------------------------
+class PlanIn(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    deadline: datetime
+    type: ProjectType = "rapport"
+    total_hours: Optional[float] = Field(default=None, gt=0, le=500)
+
+
+class PlannedTask(BaseModel):
+    title: str
+    phase: str = ""
+    est_hours: float = Field(gt=0)
+    assignee_id: Optional[int] = None
+    start: datetime
+    due: datetime
+    order: int = 0
+
+
+class MemberLoad(BaseModel):
+    user_id: int
+    display_name: str
+    hours: float
+
+
+class PlanPreview(BaseModel):
+    tasks: list[PlannedTask]
+    load: list[MemberLoad]
+
+
+class ProjectCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    deadline: datetime
+    type: ProjectType = "rapport"
+    tasks: list[PlannedTask] = Field(min_length=1)
+
+
+class TaskRead(BaseModel):
+    id: int
+    project_id: int
+    title: str
+    phase: str
+    est_hours: float
+    assignee_id: Optional[int]
+    start: datetime
+    due: datetime
+    status: str
+    order: int
+
+
+class TaskUpdate(BaseModel):
+    title: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    status: Optional[TaskStatus] = None
+    assignee_id: Optional[int] = None
+
+
+class ProjectRead(BaseModel):
+    id: int
+    group_id: int
+    title: str
+    deadline: datetime
+    type: str
+    created_at: datetime
+    tasks: list[TaskRead]
+
+
+class MemberHealth(BaseModel):
+    user_id: int
+    display_name: str
+    color: str
+    hours_assigned: float
+    hours_done: float
+
+
+class HealthOut(BaseModel):
+    progress: float  # 0..1, heures faites / heures totales
+    expected_progress: float  # 0..1, où on devrait en être aujourd'hui
+    weather: Literal["soleil", "nuageux", "pluie"]
+    days_left: float
+    members: list[MemberHealth]
+    alerts: list[str]
+
+
+# --- Fichiers ---------------------------------------------------------------
+class FileRead(BaseModel):
+    id: int
+    group_id: int
+    subject: str
+    filename: str
+    content_type: str
+    size: int
+    uploaded_by: UserRead
+    uploaded_at: datetime

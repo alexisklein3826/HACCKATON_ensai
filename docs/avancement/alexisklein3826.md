@@ -1,5 +1,5 @@
 # Avancement — alexisklein3826
-- Fait : repo GitHub, CLAUDE.md, mémoire partagée
-- En cours : choix de l'idée d'application (mode plan)
+- Fait : backend complet (auth, agenda + import .ics, groupes, créneaux, réunions, rétroplanning, météo, fichiers), tests, seed, docs/API.md
+- En cours : frontend React (squelette)
 - Bloqué : —
-- Prochaine étape : définir idée + stack
+- Prochaine étape : pages frontend, intégration, démo

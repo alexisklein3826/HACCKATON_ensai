@@ -1,0 +1,109 @@
+import secrets
+import string
+import uuid
+from datetime import timedelta
+
+from fastapi import APIRouter, HTTPException
+from sqlmodel import Session, select
+
+from app.deps import CurrentUser, SessionDep, group_members, require_member, user_read
+from app.models import Event, Group, Membership
+from app.schemas import EventRead, GroupIn, GroupRead, JoinIn, MeetingIn, SlotOut, SlotQuery
+from app.services.slots import free_slots
+
+router = APIRouter(prefix="/groups", tags=["groupes"])
+
+MAX_SLOTS = 40
+
+
+def _code(session: Session) -> str:
+    alphabet = string.ascii_uppercase + string.digits
+    while True:
+        code = "".join(secrets.choice(alphabet) for _ in range(6))
+        if not session.exec(select(Group).where(Group.invite_code == code)).first():
+            return code
+
+
+def group_read(session: Session, g: Group) -> GroupRead:
+    return GroupRead(
+        id=g.id, name=g.name, invite_code=g.invite_code, created_by=g.created_by,
+        members=[user_read(u) for u in group_members(session, g.id)],
+    )
+
+
+@router.get("", response_model=list[GroupRead])
+def list_groups(session: SessionDep, user: CurrentUser):
+    groups = session.exec(
+        select(Group).join(Membership, Membership.group_id == Group.id)
+        .where(Membership.user_id == user.id).order_by(Group.created_at)
+    ).all()
+    return [group_read(session, g) for g in groups]
+
+
+@router.post("", response_model=GroupRead, status_code=201)
+def create_group(data: GroupIn, session: SessionDep, user: CurrentUser):
+    g = Group(name=data.name.strip(), invite_code=_code(session), created_by=user.id)
+    session.add(g)
+    session.commit()
+    session.refresh(g)
+    session.add(Membership(user_id=user.id, group_id=g.id, role="owner"))
+    session.commit()
+    return group_read(session, g)
+
+
+@router.post("/join", response_model=GroupRead)
+def join_group(data: JoinIn, session: SessionDep, user: CurrentUser):
+    g = session.exec(select(Group).where(Group.invite_code == data.invite_code.strip().upper())).first()
+    if g is None:
+        raise HTTPException(404, "Code d'invitation invalide")
+    if session.get(Membership, (user.id, g.id)) is None:
+        session.add(Membership(user_id=user.id, group_id=g.id))
+        session.commit()
+    return group_read(session, g)
+
+
+@router.get("/{group_id}", response_model=GroupRead)
+def get_group(group_id: int, session: SessionDep, user: CurrentUser):
+    return group_read(session, require_member(session, group_id, user))
+
+
+@router.delete("/{group_id}/leave", status_code=204)
+def leave_group(group_id: int, session: SessionDep, user: CurrentUser):
+    require_member(session, group_id, user)
+    session.delete(session.get(Membership, (user.id, group_id)))
+    session.commit()
+
+
+@router.post("/{group_id}/slots", response_model=list[SlotOut])
+def common_slots(group_id: int, q: SlotQuery, session: SessionDep, user: CurrentUser):
+    """Créneaux où TOUS les membres sont libres (d'après leurs agendas)."""
+    require_member(session, group_id, user)
+    if q.day_end_hour <= q.day_start_hour:
+        raise HTTPException(422, "day_end_hour doit être après day_start_hour")
+    member_ids = [m.id for m in group_members(session, group_id)]
+    busy = [
+        (e.start, e.end)
+        for e in session.exec(
+            select(Event).where(Event.owner_id.in_(member_ids), Event.end > q.start, Event.start < q.end)
+        )
+    ]
+    windows = free_slots(busy, q.start, q.end, timedelta(minutes=q.duration_minutes),
+                         q.day_start_hour, q.day_end_hour)
+    return [SlotOut(start=s, end=e) for s, e in windows[:MAX_SLOTS]]
+
+
+@router.post("/{group_id}/meetings", response_model=list[EventRead], status_code=201)
+def create_meeting(group_id: int, data: MeetingIn, session: SessionDep, user: CurrentUser):
+    """Ajoute la réunion d'un coup dans l'agenda de tous les membres du groupe."""
+    group = require_member(session, group_id, user)
+    meeting_uid = f"meeting-{uuid.uuid4()}"
+    events = [
+        Event(owner_id=m.id, title=data.title, start=data.start, end=data.end, kind="reunion",
+              location=data.location, group_id=group.id, uid=meeting_uid)
+        for m in group_members(session, group_id)
+    ]
+    session.add_all(events)
+    session.commit()
+    for e in events:
+        session.refresh(e)
+    return events

@@ -1,0 +1,72 @@
+# Contrat d'API — GroupPilot
+Base : `/api` (Vite proxifie `/api` → `http://localhost:8000`). Doc interactive : http://localhost:8000/docs
+Auth : header `Authorization: Bearer <token>` partout sauf register/login.
+Dates : ISO 8601 **sans fuseau** = heure locale de Paris, ex. `2026-12-01T08:30:00`.
+Erreurs : `{"detail": "message"}` (401 non connecté, 403 pas membre, 404, 409, 422 validation).
+Toute modification de ce contrat → 1 ligne dans `docs/DECISIONS.md`.
+
+## Types
+```ts
+User        { id, username, display_name, color }            // color = "#rrggbb"
+Event       { id, title, start, end, kind, location|null, group_id|null, task_id|null }
+            // kind: "cours" | "perso" | "reunion" | "tache"
+Group       { id, name, invite_code, created_by, members: User[] }
+Slot        { start, end }                                    // fenêtre libre >= durée demandée
+PlannedTask { title, phase, est_hours, assignee_id|null, start, due, order }
+Task        { id, project_id, title, phase, est_hours, assignee_id|null, start, due, status, order }
+            // status: "todo" | "doing" | "done"
+Project     { id, group_id, title, deadline, type, created_at, tasks: Task[] }
+            // type: "rapport" | "oral" | "code" | "mixte"
+FileItem    { id, group_id, subject, filename, content_type, size, uploaded_by: User, uploaded_at }
+Health      { progress, expected_progress, weather, days_left,
+              members: [{user_id, display_name, color, hours_assigned, hours_done}], alerts: string[] }
+            // progress/expected 0..1 ; weather: "soleil" | "nuageux" | "pluie"
+```
+
+## Auth
+| Méthode | Route | Corps | Réponse |
+|---|---|---|---|
+| POST | `/auth/register` | `{username, password(≥6), display_name}` | 201 `{access_token, token_type, user}` |
+| POST | `/auth/login` | `{username, password}` | `{access_token, token_type, user}` |
+| GET | `/auth/me` | — | `User` |
+
+## Agenda (événements de l'utilisateur connecté)
+| Méthode | Route | Corps | Réponse |
+|---|---|---|---|
+| GET | `/events?start=&end=` | — | `Event[]` (triés, filtrés sur la période) |
+| POST | `/events` | `{title, start, end, kind?, location?}` | 201 `Event` |
+| PATCH | `/events/{id}` | champs partiels | `Event` |
+| DELETE | `/events/{id}` | — | 204 |
+| POST | `/events/import-ics` | multipart `file` (.ics, 5 Mo max) | `{imported, skipped}` (kind=cours, dédoublonné par UID) |
+
+## Groupes
+| Méthode | Route | Corps | Réponse |
+|---|---|---|---|
+| GET | `/groups` | — | `Group[]` (mes groupes) |
+| POST | `/groups` | `{name}` | 201 `Group` (code d'invitation 6 caractères) |
+| POST | `/groups/join` | `{invite_code}` | `Group` |
+| GET | `/groups/{id}` | — | `Group` |
+| DELETE | `/groups/{id}/leave` | — | 204 |
+| POST | `/groups/{id}/slots` | `{start, end, duration_minutes=60, day_start_hour=8, day_end_hour=22}` | `Slot[]` (40 max, chronologique) — créneaux où **tous** les membres sont libres |
+| POST | `/groups/{id}/meetings` | `{title, start, end, location?}` | 201 `Event[]` — réunion ajoutée dans l'agenda de **tous** les membres |
+
+## Projets & rétroplanning
+| Méthode | Route | Corps | Réponse |
+|---|---|---|---|
+| GET | `/groups/{id}/projects` | — | `Project[]` |
+| POST | `/groups/{id}/projects/plan-preview` | `{title, deadline, type, total_hours?}` | `{tasks: PlannedTask[], load: [{user_id, display_name, hours}]}` — **rien n'est enregistré** |
+| POST | `/groups/{id}/projects` | `{title, deadline, type, tasks: PlannedTask[]}` | 201 `Project` — crée les tâches + sessions de travail (`kind=tache`) dans les agendas |
+| GET | `/projects/{id}` | — | `Project` |
+| DELETE | `/projects/{id}` | — | 204 |
+| PATCH | `/tasks/{id}` | `{status?, assignee_id?, title?}` | `Task` (réassigner/terminer → sessions d'agenda recalculées) |
+| GET | `/projects/{id}/health` | — | `Health` (météo + équité) |
+
+Flux front du rétroplanning : formulaire → `plan-preview` → tableau avec un **select de membre par tâche** (charge par membre recalculée côté front) → « Valider le planning » → `POST /projects`.
+
+## Fichiers
+| Méthode | Route | Corps | Réponse |
+|---|---|---|---|
+| GET | `/groups/{id}/files?subject=&q=` | — | `FileItem[]` (récents d'abord) |
+| POST | `/groups/{id}/files` | multipart `file`, `subject` | 201 `FileItem` (25 Mo max) |
+| GET | `/files/{id}/download` | — | binaire (fetch avec header → blob) |
+| DELETE | `/files/{id}` | — | 204 |

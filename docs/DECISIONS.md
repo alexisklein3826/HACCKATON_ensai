@@ -3,3 +3,8 @@ Ajouter en fin de fichier, 1 ligne par décision. Ne jamais modifier une ligne e
 Format : `- AAAA-MM-JJ HH:MM [pseudo] décision — raison`
 
 - 2026-11-27 [alexisklein3826] Repo GitHub privé, branche main, mémoire partagée dans docs/ — éviter de re-réfléchir et les conflits
+- 2026-11-27 [alexisklein3826] Idée : GroupPilot, copilote des projets de groupe (agenda perso + .ics, groupes, fichiers, rétroplanning auto, créneaux communs, météo/équité en bonus) — se démarquer des apps "todo" classiques
+- 2026-11-27 [alexisklein3826] Stack : FastAPI + SQLModel/SQLite + JWT / React + Vite + TS + Tailwind — Claude code tout, 2 comptes en parallèle back/front
+- 2026-11-27 [alexisklein3826] Rétroplanning : gabarit de phases par type de projet + attribution gloutonne au moins chargé ; aperçu avec select de membre par tâche (pas de drag & drop) — simple et fiable
+- 2026-11-27 [alexisklein3826] Datetimes naïfs = heure de Paris partout (API, DB, .ics converti) — éviter les bugs de fuseau
+- 2026-11-27 [alexisklein3826] Backend complet + 11 tests OK + seed démo (lea/hugo/ines, demo1234, groupe ENSAI7)

@@ -1,10 +1,21 @@
 # CLAUDE.md — Hackathon ENSAI (24h, équipe de 3)
 
-## Projet
-- But : application utile aux étudiants. Idée retenue : _à compléter_
-- Stack : _à compléter (ex. Python/FastAPI + React, ou Streamlit)_
-- Lancer l'app : _à compléter_
-- Tests : _à compléter_
+## Projet : GroupPilot — le copilote des projets de groupe
+- Agenda perso (+ import .ics), groupes (code d'invitation), fichiers partagés par matière,
+  **rétroplanning auto** équitable, **créneaux communs** + « Créer la réunion », météo/équité du projet.
+- Plan complet : voir `docs/DECISIONS.md` ; contrat d'API : `docs/API.md` (source de vérité front/back).
+- Backend `backend/` : FastAPI + SQLModel/SQLite, JWT. Logique métier pure dans `app/services/` (slots, planner, ics).
+- Frontend `frontend/` : React + Vite + TS + Tailwind, FullCalendar, TanStack Query.
+- Windows, Python : `C:\Users\alexi\AppData\Local\Programs\Python\Python312\python.exe` (pas dans le PATH).
+
+## Commandes
+- Backend (depuis `backend/`) : `.venv\Scripts\python.exe -m pytest -q` · `.venv\Scripts\python.exe seed.py` (reset + démo) · `.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000`
+- Frontend (depuis `frontend/`) : `npm install` · `npm run dev` (http://localhost:5173, proxy `/api` → 8000) · `npm run build`
+- Démo : comptes `lea` / `hugo` / `ines`, mot de passe `demo1234`, code groupe `ENSAI7`.
+
+## Deux comptes Claude en parallèle
+- Compte A = `backend/` (branche `feat/backend`), compte B = `frontend/` (branche `feat/frontend`). Ne pas toucher le dossier de l'autre.
+- Changement d'API → modifier `docs/API.md` + 1 ligne dans `docs/DECISIONS.md`, puis prévenir.
 
 ## Règles d'économie de tokens (pour Claude)
 - Réponses courtes, en français, sans récapitulatif ni explication non demandée.
