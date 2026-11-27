@@ -125,7 +125,7 @@ Accès : membres du groupe du projet. Salon « Général » créé automatiqueme
 Channel      { id, project_id, name, is_default, created_by|null, unread, mentions, muted, last_message_at|null }
 Message      { id, channel_id, author: User, body, created_at, edited_at|null, deleted, pinned, pinned_by|null,
                reply_to: {id, author, excerpt}|null, mentions_me }
-Notification { id, kind: "mention"|"reply"|"pin"|"channel", actor: User|null, project_id, project_title, channel_id,
+Notification { id, kind: "mention"|"reply"|"pin"|"channel", actor: User|null, project_id, project_title, group_id, channel_id,
                channel_name, message_id|null, excerpt, created_at, read }
 ```
 | Méthode | Route | Corps | Réponse |
@@ -140,7 +140,7 @@ Notification { id, kind: "mention"|"reply"|"pin"|"channel", actor: User|null, pr
 | POST / DELETE | `/messages/{id}/pin` | — | `Message` (épingler notifie l'auteur) |
 | GET | `/channels/{id}/pins` | — | `Message[]` épinglés |
 | POST | `/channels/{id}/read` | `{message_id}` | 204 — lu jusqu'à ce message (+ notifications du salon lues) |
-| GET | `/notifications` | — | `{items: Notification[], unread_notifications, unread_messages, projects: [{project_id, project_title, unread, mentions}]}` |
+| GET | `/notifications` | — | `{items: Notification[], unread_notifications, unread_messages, projects: [{project_id, group_id, project_title, unread, mentions}]}` |
 | POST | `/notifications/read` | `{ids?}` | 204 (sans ids = tout) |
 
-Front : interrogation toutes les 3 s (salon ouvert) / 8 s (notifications) ; toasts, notifications système (option, onglet en arrière-plan), son, pastille sur l'onglet et l'icône de l'appli.
+Front : onglet « Discussion » de la page groupe (`?tab=discussion&projet=&salon=&msg=`) ; interrogation toutes les 3 s (salon ouvert) / 8 s (notifications) ; toasts, notifications système (option, onglet en arrière-plan), son, pastille sur l'onglet et l'icône de l'appli.

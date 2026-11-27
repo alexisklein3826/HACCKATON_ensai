@@ -18,8 +18,10 @@ const KIND: Record<NotificationKind, { icon: typeof Bell; label: Key }> = {
   channel: { icon: Hash, label: "notif_channel" },
 };
 
-export const notifLink = (n: Pick<AppNotification, "project_id" | "channel_id" | "message_id">) =>
-  `/projets/${n.project_id}?salon=${n.channel_id ?? ""}${n.message_id ? `&msg=${n.message_id}` : ""}#discussion`;
+export const chatLink = (groupId: number | null, projectId: number | null) =>
+  `/groupes/${groupId}?tab=discussion&projet=${projectId}`;
+export const notifLink = (n: Pick<AppNotification, "group_id" | "project_id" | "channel_id" | "message_id">) =>
+  `${chatLink(n.group_id, n.project_id)}&salon=${n.channel_id ?? ""}${n.message_id ? `&msg=${n.message_id}` : ""}`;
 
 type Ctx = { data?: NotificationsSummary; markRead: (ids?: number[]) => void; refresh: () => void };
 const NotifCtx = createContext<Ctx>({ markRead: () => {}, refresh: () => {} });
@@ -79,8 +81,9 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
         const before = prevUnread.current[p.project_id] ?? 0;
         if (p.unread > before) {
           const title = t("notif_new_messages", { n: p.unread - before, project: p.project_title });
-          const url = `/projets/${p.project_id}#discussion`;
-          if (!location.pathname.startsWith(`/projets/${p.project_id}`)) toast(title, { action: { label: t("notif_open"), onClick: () => navigate(url) } });
+          const url = chatLink(p.group_id, p.project_id);
+          const here = new URLSearchParams(location.search);
+          if (!(here.get("tab") === "discussion" && Number(here.get("projet")) === p.project_id)) toast(title, { action: { label: t("notif_open"), onClick: () => navigate(url) } });
           system(title, "", url, `p${p.project_id}`);
           if (prefs.sound) ding();
         }
@@ -149,7 +152,7 @@ export function NotificationBell({ align = "right" }: { align?: "left" | "right"
             {!!data?.projects.length && (
               <div className="border-b border-slate-100 p-2">
                 {data.projects.map((p) => (
-                  <button key={p.project_id} onClick={() => go(`/projets/${p.project_id}#discussion`)}
+                  <button key={p.project_id} onClick={() => go(chatLink(p.group_id, p.project_id))}
                     className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-slate-100">
                     <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-50 text-brand-700"><MessageSquare className="h-4 w-4" /></span>
                     <span className="min-w-0 flex-1">

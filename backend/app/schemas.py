@@ -491,6 +491,7 @@ class NotificationOut(BaseModel):
     actor: Optional[UserRead]
     project_id: Optional[int]
     project_title: Optional[str]
+    group_id: Optional[int] = None
     channel_id: Optional[int]
     channel_name: Optional[str]
     message_id: Optional[int]
@@ -501,6 +502,7 @@ class NotificationOut(BaseModel):
 
 class UnreadProject(BaseModel):
     project_id: int
+    group_id: int
     project_title: str
     unread: int
     mentions: int

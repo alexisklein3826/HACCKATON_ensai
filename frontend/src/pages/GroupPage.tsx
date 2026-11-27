@@ -1,10 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { BellRing, CalendarClock, Copy, FolderOpen, LayoutList, Sparkles, Users } from "lucide-react";
+import { BellRing, CalendarClock, Copy, FolderOpen, LayoutList, MessagesSquare, Sparkles, Users } from "lucide-react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api, surveyApi } from "../api";
 import { Avatar, Button, Card, PageHeader, Spinner, Tabs } from "../components/ui";
 import { useI18n } from "../i18n";
+import { useNotifications } from "../components/Notifications";
+import ChatTab from "./group/ChatTab";
 import FilesTab from "./group/FilesTab";
 import PlannerTab from "./group/PlannerTab";
 import ProjectsTab from "./group/ProjectsTab";
@@ -13,7 +15,7 @@ import TeamTab from "./group/TeamTab";
 import { addDays, startOfDay, toLocalISO } from "../lib/dates";
 import { FREQ_DAYS, FREQ_KEY } from "../lib/survey";
 
-type Tab = "projets" | "planifier" | "creneaux" | "fichiers" | "equipe";
+type Tab = "projets" | "planifier" | "creneaux" | "fichiers" | "discussion" | "equipe";
 
 export default function GroupPage() {
   const groupId = Number(useParams().groupId);
@@ -22,6 +24,8 @@ export default function GroupPage() {
   const tab = (params.get("tab") as Tab) || "projets";
   const setTab = (x: Tab) => setParams({ tab: x }, { replace: true });
   const { data: group, isLoading, error } = useQuery({ queryKey: ["group", groupId], queryFn: () => api.groups.get(groupId) });
+  const { data: notif } = useNotifications();
+  const chatUnread = (notif?.projects ?? []).filter((p) => p.group_id === groupId).reduce((s, p) => s + p.unread + p.mentions, 0);
   const { data: team } = useQuery({ queryKey: ["team", groupId], queryFn: () => surveyApi.team(groupId) });
   const now = new Date();
   const from = toLocalISO(addDays(startOfDay(now), -60)), to = toLocalISO(addDays(startOfDay(now), 30));
@@ -81,6 +85,7 @@ export default function GroupPage() {
           { id: "planifier", label: t("tab_planner"), icon: <Sparkles className="h-4 w-4" /> },
           { id: "creneaux", label: t("tab_slots"), icon: <CalendarClock className="h-4 w-4" /> },
           { id: "fichiers", label: t("tab_files"), icon: <FolderOpen className="h-4 w-4" /> },
+          { id: "discussion", label: chatUnread ? `${t("tab_chat")} (${chatUnread})` : t("tab_chat"), icon: <MessagesSquare className="h-4 w-4" /> },
           { id: "equipe", label: t("tab_team"), icon: <Users className="h-4 w-4" /> },
         ]}
       />
@@ -89,6 +94,7 @@ export default function GroupPage() {
       {tab === "planifier" && <PlannerTab group={group} />}
       {tab === "creneaux" && <SlotsTab group={group} />}
       {tab === "fichiers" && <FilesTab group={group} />}
+      {tab === "discussion" && <ChatTab group={group} />}
       {tab === "equipe" && <TeamTab group={group} />}
     </>
   );

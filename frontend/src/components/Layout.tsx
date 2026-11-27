@@ -36,7 +36,7 @@ export default function Layout() {
     <NotificationsProvider>
     <div className="min-h-screen md:flex">
       {/* Barre latérale (desktop) */}
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-slate-200 bg-surface px-3 py-5 md:flex">
+      <aside className="sticky top-0 z-40 hidden h-screen w-64 shrink-0 flex-col border-r border-slate-200 bg-surface px-3 py-5 md:flex">
         <div className="mb-6 flex items-center gap-2 px-3">
           <Logo className="h-9 w-9" />
           <div>

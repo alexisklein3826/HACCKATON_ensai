@@ -62,9 +62,6 @@ export default function ProjectChat({ projectId, members }: { projectId: number;
     const s = Number(params.get("salon")), m = Number(params.get("msg"));
     if (s) setActive(s);
     if (m) setFocusMsg(m);
-    if (location.hash === "#discussion") {
-      setTimeout(() => document.getElementById("discussion")?.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
-    }
   }, [params]);
 
   const { data: allMessages = [] } = useQuery({
@@ -204,7 +201,7 @@ export default function ProjectChat({ projectId, members }: { projectId: number;
   );
 
   return (
-    <div id="discussion" className="mt-8 scroll-mt-20">
+    <div id="discussion">
     <Card className="overflow-hidden">
       <div className="grid md:grid-cols-[200px_1fr]">
         {/* Salons */}

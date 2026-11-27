@@ -1,13 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { AlertTriangle, ArrowLeft, ChevronLeft, ChevronRight, Clock, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ChevronLeft, ChevronRight, Clock, MessagesSquare, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
 import { api, type Alert, type Group, type Task, type TaskStatus } from "../api";
 import ProjectSurveyPanel from "../components/ProjectSurveyPanel";
-import ProjectChat from "../components/ProjectChat";
 import ScheduleGauge from "../components/ScheduleGauge";
 import { useAuth } from "../auth";
 import { Avatar, Button, Card, Modal, PageHeader, ProgressBar, Spinner } from "../components/ui";
@@ -172,7 +171,10 @@ export default function ProjectPage() {
         })}
       </div>
 
-      <ProjectChat projectId={project.id} members={group.members} />
+      <Link to={`/groupes/${group.id}?tab=discussion&projet=${project.id}`}
+        className="mt-8 flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 p-4 text-sm font-semibold text-brand-600 hover:bg-slate-100">
+        <MessagesSquare className="h-4 w-4" /> {t("chat_open_project")}
+      </Link>
 
       <Modal open={confirmDelete} onClose={() => setConfirmDelete(false)} title={t("delete_project_q")}
         footer={<>

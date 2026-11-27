@@ -237,13 +237,13 @@ export type ChatMessage = {
 };
 export type NotificationKind = "mention" | "reply" | "pin" | "channel";
 export type AppNotification = {
-  id: number; kind: NotificationKind; actor: User | null; project_id: number | null; project_title: string | null;
+  id: number; kind: NotificationKind; actor: User | null; project_id: number | null; project_title: string | null; group_id: number | null;
   channel_id: number | null; channel_name: string | null; message_id: number | null; excerpt: string;
   created_at: string; read: boolean;
 };
 export type NotificationsSummary = {
   items: AppNotification[]; unread_notifications: number; unread_messages: number;
-  projects: { project_id: number; project_title: string; unread: number; mentions: number }[];
+  projects: { project_id: number; group_id: number; project_title: string; unread: number; mentions: number }[];
 };
 
 export const chatApi = {
