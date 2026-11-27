@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { surveyApi, type Period, type Profile, type Skill } from "../api";
 import { useI18n } from "../i18n";
-import { DAYS, PERIODS, SKILLS, dayKey, defaultProfile, periodKey, skillKey } from "../lib/survey";
+import { DAYS, PERIODS, SKILLS, dayKey, defaultProfile, periodKey, skillDescKey, skillKey } from "../lib/survey";
 import { Button } from "./ui";
 
 /** Fenêtre large (les questionnaires ont besoin de place) */
@@ -95,7 +95,10 @@ export default function ProfileSurvey({ open, onClose, initial, onLater }: {
           <div className="space-y-2">
             {SKILLS.map((s) => (
               <div key={s} className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 px-3 py-2">
-                <span className="w-36 text-sm font-medium text-slate-800">{t(skillKey(s))}</span>
+                <span className="w-44">
+                  <span className="block text-sm font-medium text-slate-800">{t(skillKey(s))}</span>
+                  <span className="block text-[11px] leading-tight text-slate-500">{t(skillDescKey(s))}</span>
+                </span>
                 <div className="flex gap-1">
                   {[1, 2, 3, 4, 5].map((n) => (
                     <button key={n} type="button" onClick={() => setP({ ...p, skills: { ...p.skills, [s]: n } })}

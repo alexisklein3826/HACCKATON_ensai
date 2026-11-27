@@ -64,24 +64,27 @@ FILES = [
 # Questionnaire de compte (profils contrastés pour la démo)
 WEEKDAYS = lambda periods, weekend: [periods] * 5 + [weekend] * 2  # noqa: E731
 PROFILES = {
-    "alexis": dict(skills={"code": 4, "stats": 4, "redaction": 3, "oral": 3, "biblio": 2, "forme": 3},
+    "alexis": dict(skills={"code": 4, "stats": 4, "redaction": 3, "oral": 3, "biblio": 2, "forme": 3, "orga": 3},
                    likes=["stats", "code"], avoids=["biblio"], availability=WEEKDAYS(["aprem", "soir"], ["aprem"]),
                    wake_week="07:30", sleep_week="00:00", wake_weekend="10:00", sleep_weekend="01:00",
                    chronotype="soir", meeting_mode="presentiel", meeting_freq="1/sem", contact="Messenger"),
-    "remi": dict(skills={"code": 5, "stats": 3, "redaction": 2, "oral": 3, "biblio": 3, "forme": 4},
+    "remi": dict(skills={"code": 5, "stats": 3, "redaction": 2, "oral": 3, "biblio": 3, "forme": 4, "orga": 2},
                  likes=["code", "forme"], avoids=["redaction"], availability=WEEKDAYS(["matin", "aprem"], []),
                  wake_week="07:00", sleep_week="23:00", wake_weekend="09:00", sleep_weekend="00:00",
                  chronotype="matin", meeting_mode="visio", meeting_freq="2/sem", contact="Discord"),
-    "marius": dict(skills={"code": 2, "stats": 4, "redaction": 5, "oral": 4, "biblio": 4, "forme": 3},
+    "marius": dict(skills={"code": 2, "stats": 4, "redaction": 5, "oral": 4, "biblio": 4, "forme": 3, "orga": 4},
                    likes=["redaction", "oral"], avoids=["code"], availability=WEEKDAYS(["aprem", "soir"], ["soir"]),
                    wake_week="08:30", sleep_week="01:00", wake_weekend="10:30", sleep_weekend="02:00",
                    chronotype="soir", meeting_mode="presentiel", meeting_freq="1/sem", contact="WhatsApp"),
 }
 # Questionnaire du projet Stat (attentes volontairement différentes -> alerte « à discuter » dans la charte)
 ANSWERS = {
-    "alexis": dict(role="stats", max_hours_week=5, target="bien", buffer_days=2),
-    "remi": dict(role="code", max_hours_week=6, target="max", buffer_days=3),
-    "marius": dict(role="redaction", max_hours_week=6, target="valider", buffer_days=2),
+    "alexis": dict(role="stats", wanted_skills=["stats"], avoid_skills=["biblio"], familiarity="aise", work_mode="binome",
+                   max_hours_week=5, target="bien", buffer_days=2, note="Job le jeudi soir"),
+    "remi": dict(role="code", wanted_skills=["code", "forme"], avoid_skills=["redaction"], familiarity="expert",
+                 work_mode="seul", max_hours_week=6, target="max", buffer_days=3),
+    "marius": dict(role="redaction", wanted_skills=["redaction", "oral"], avoid_skills=["code"], familiarity="decouverte",
+                   work_mode="ensemble", max_hours_week=6, target="valider", buffer_days=2, note="Partiel de probas le 10/12"),
 }
 
 # Travail personnel : (titre, matière, jours avant échéance, heure, minutes estimées, priorité, état)

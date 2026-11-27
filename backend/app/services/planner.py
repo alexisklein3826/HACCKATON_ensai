@@ -195,8 +195,11 @@ SKILL_OF = {
     "Développement module 3": "code", "Tests & correction de bugs": "code", "Revue de code croisée": "code",
     "Documentation & README": "redaction", "Démo & livraison": "oral", "Analyse du sujet & plan": "redaction",
     "Analyse des données": "stats", "Rédaction du rapport": "redaction", "Code / scripts": "code",
-    "Slides de soutenance": "oral", "Répétition": "oral", "Rendu final": "forme",
+    "Slides de soutenance": "oral", "Répétition": "oral", "Rendu final": "orga",
 }
+# Tâches de coordination -> compétence « organisation »
+SKILL_OF.update({"Répartition & outils (Overleaf, Drive)": "orga", "Spécifications & découpage": "orga",
+                 "Vérification finale & dépôt": "orga"})
 
 
 def suggest_tasks(project_type: str, total_hours: float | None, members: int, lang: str = "fr") -> list[dict]:
@@ -217,6 +220,8 @@ class MemberCtx:
     wanted: set = field(default_factory=set)  # clés de tâches (id)
     avoided: set = field(default_factory=set)
     role: Optional[str] = None
+    roles: set = field(default_factory=set)  # compétences que je veux porter sur ce projet
+    avoid_skills: set = field(default_factory=set)  # compétences à éviter sur ce projet
 
 
 def _affinity(m: MemberCtx, task: dict) -> tuple[float, list[dict], float]:
@@ -236,9 +241,9 @@ def _affinity(m: MemberCtx, task: dict) -> tuple[float, list[dict], float]:
         if skill in m.prefs.likes:
             f *= 0.8
             why.append({"k": "likes", "skill": skill})
-        if skill in m.prefs.avoids:
+        if skill in m.prefs.avoids or skill in m.avoid_skills:
             f *= 1.4
-        if m.role == skill:
+        if m.role == skill or skill in m.roles:
             f *= 0.75
             why.append({"k": "role", "skill": skill})
     return min(1.3, max(0.8, f)), why, f  # borné (équité) + valeur brute pour départager

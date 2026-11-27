@@ -1,4 +1,4 @@
-﻿// Client de l'API â€” miroir de docs/API.md
+// Client de l'API â€” miroir de docs/API.md
 export type User = { id: number; username: string; display_name: string; color: string; avatar?: string | null };
 export type EventKind = "cours" | "perso" | "reunion" | "tache";
 export type CalEvent = {
@@ -171,7 +171,7 @@ export const personalApi = {
 };
 
 // --- Questionnaires & rÃ©partition --------------------------------------------
-export type Skill = "code" | "stats" | "redaction" | "oral" | "biblio" | "forme";
+export type Skill = "code" | "stats" | "redaction" | "oral" | "biblio" | "forme" | "orga";
 export type Period = "matin" | "aprem" | "soir";
 export type Profile = {
   skills: Partial<Record<Skill, number>>; likes: Skill[]; avoids: Skill[]; availability: Period[][];
@@ -183,12 +183,15 @@ export type ProfileOut = Profile & { exists: boolean };
 export type Answer = {
   wanted_tasks: number[]; avoided_tasks: number[]; role: Skill | null; max_hours_week: number;
   target: "valider" | "bien" | "max"; unavailable: string[]; buffer_days: number;
+  wanted_skills: Skill[]; avoid_skills: Skill[]; familiarity: "decouverte" | "aise" | "expert";
+  work_mode: "seul" | "binome" | "ensemble"; note: string;
 };
 export type Charter = {
   meeting_freq: string; meeting_mode: string; targets: Record<string, number>; divergent: boolean;
   buffer_days: number; internal_deadline: string; capacity_week: number;
+  work_modes: Record<string, number>; notes: { name: string; note: string }[];
 };
-export type AnswersOverview = { members: { user: User; answered: boolean; has_profile: boolean }[]; charter: Charter };
+export type AnswersOverview = { members: { user: User; answered: boolean; has_profile: boolean }[]; charter: Charter; ready: boolean };
 export type Team = {
   members: { user: User; profile: Profile | null; role: Skill | null }[];
   heat: number[][]; meeting_mode: string; meeting_freq: string;
@@ -212,9 +215,10 @@ export const surveyApi = {
   team: (groupId: number) => request<Team>(`/groups/${groupId}/team`),
   suggestions: (groupId: number, type: ProjectType, lang: string) =>
     request<Suggestion[]>(`/groups/${groupId}/projects/suggestions?type=${type}&lang=${lang}`),
-  assign: (groupId: number, deadline: string, tasks: TaskDraft[]) =>
+  assign: (groupId: number, deadline: string, tasks: TaskDraft[], projectId?: number) =>
     request<{ tasks: AssignedTask[]; load: { user_id: number; display_name: string; hours: number }[] }>(
-      `/groups/${groupId}/projects/assign`, { body: { deadline, tasks } }),
+      `/groups/${groupId}/projects/assign`, { body: { deadline, tasks, project_id: projectId ?? null } }),
+  plan: (projectId: number, tasks: TaskDraft[]) => request<Project>(`/projects/${projectId}/plan`, { body: { tasks } }),
   createProject: (groupId: number, p: { title: string; deadline: string; type: ProjectType; tasks: TaskDraft[]; status: "draft" | "active" }) =>
     request<Project>(`/groups/${groupId}/projects`, { body: p }),
   activate: (projectId: number) => request<Project>(`/projects/${projectId}/activate`, { method: "POST" }),

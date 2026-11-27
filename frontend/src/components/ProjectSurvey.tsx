@@ -1,26 +1,52 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { Plus, ThumbsDown, ThumbsUp, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { surveyApi, type Answer, type Project, type Skill } from "../api";
 import { useI18n } from "../i18n";
 import { fmtDate, toDateInput } from "../lib/dates";
-import { SKILLS, TARGET_KEY, defaultAnswer, skillKey } from "../lib/survey";
+import { FAMILIARITY_KEY, SKILLS, TARGET_KEY, WORK_MODE_KEY, defaultAnswer, skillKey } from "../lib/survey";
 import { Seg, WideModal } from "./ProfileSurvey";
 import { Button } from "./ui";
 
-/** Questionnaire de projet : envies, implication, contraintes, marge (pré-rempli depuis le profil) */
+/** Puces de compétences cliquables (sélection multiple) */
+function SkillPicker({ value, onChange, max, tone }: { value: Skill[]; onChange: (v: Skill[]) => void; max?: number; tone: "ok" | "no" }) {
+  const { t } = useI18n();
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {SKILLS.map((s) => {
+        const on = value.includes(s);
+        const full = !on && max !== undefined && value.length >= max;
+        return (
+          <button type="button" key={s} disabled={full} onClick={() => onChange(on ? value.filter((x) => x !== s) : [...value, s])}
+            className={clsx("rounded-full px-3 py-1.5 text-xs font-semibold ring-1 ring-inset transition disabled:opacity-40",
+              on ? (tone === "ok" ? "bg-emerald-500 text-white ring-emerald-500" : "bg-rose-500 text-white ring-rose-500")
+                : "text-slate-600 ring-slate-300 hover:bg-slate-100")}>
+            {t(skillKey(s))}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Questionnaire de projet (générique, rempli AVANT le rétroplanning, pré-rempli depuis le profil) */
 export default function ProjectSurvey({ project, open, onClose }: { project: Project; open: boolean; onClose: () => void }) {
   const { t, tErr } = useI18n();
   const qc = useQueryClient();
   const { data } = useQuery({ queryKey: ["answer", project.id], queryFn: () => surveyApi.answer(project.id), enabled: open });
   const [a, setA] = useState<Answer>(defaultAnswer());
   const [day, setDay] = useState(toDateInput(new Date()));
-  useEffect(() => { if (data) setA({ ...defaultAnswer(), ...data }); }, [data]);
+  useEffect(() => {
+    if (!data) return;
+    const merged = { ...defaultAnswer(), ...data };
+    if (!data.exists && data.role && !merged.wanted_skills.length) merged.wanted_skills = [data.role];
+    setA(merged);
+  }, [data]);
 
   const save = useMutation({
-    mutationFn: () => surveyApi.saveAnswer(project.id, a),
+    mutationFn: () => surveyApi.saveAnswer(project.id, { ...a, role: a.wanted_skills[0] ?? null }),
     onSuccess: () => {
       toast.success(t("answer_saved"));
       ["answer", "answers", "pending"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
@@ -28,13 +54,6 @@ export default function ProjectSurvey({ project, open, onClose }: { project: Pro
     },
     onError: (e) => toast.error(tErr(e)),
   });
-
-  const vote = (id: number, kind: "wanted" | "avoided") => {
-    const keyOn = kind === "wanted" ? "wanted_tasks" : "avoided_tasks";
-    const keyOff = kind === "wanted" ? "avoided_tasks" : "wanted_tasks";
-    const on = a[keyOn].includes(id);
-    setA({ ...a, [keyOn]: on ? a[keyOn].filter((x) => x !== id) : [...a[keyOn], id], [keyOff]: a[keyOff].filter((x) => x !== id) });
-  };
 
   return (
     <WideModal open={open} onClose={onClose} title={`${t("pq_title")} · ${project.title}`} subtitle={t("pq_sub")}
@@ -44,39 +63,39 @@ export default function ProjectSurvey({ project, open, onClose }: { project: Pro
       </>}>
       <div className="space-y-5">
         <div>
-          <p className="label">{t("pq_wanted")} / {t("pq_avoided")}</p>
-          <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
-            {project.tasks.map((task) => (
-              <div key={task.id} className="flex items-center gap-2 px-3 py-2">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm text-slate-800">{task.title}</p>
-                  <p className="text-xs text-slate-500">{task.skill ? t(skillKey(task.skill)) : ""}{task.skill ? " · " : ""}{task.est_hours} h</p>
-                </div>
-                <button type="button" onClick={() => vote(task.id, "wanted")} title={t("pq_wanted")}
-                  className={clsx("rounded-md p-1.5 transition", a.wanted_tasks.includes(task.id) ? "bg-emerald-500 text-white" : "text-slate-400 hover:bg-slate-100")}>
-                  <ThumbsUp className="h-4 w-4" />
-                </button>
-                <button type="button" onClick={() => vote(task.id, "avoided")} title={t("pq_avoided")}
-                  className={clsx("rounded-md p-1.5 transition", a.avoided_tasks.includes(task.id) ? "bg-rose-500 text-white" : "text-slate-400 hover:bg-slate-100")}>
-                  <ThumbsDown className="h-4 w-4" />
-                </button>
-              </div>
-            ))}
+          <p className="label">{t("pq_wanted_skills")}</p>
+          <SkillPicker tone="ok" max={3} value={a.wanted_skills}
+            onChange={(v) => setA({ ...a, wanted_skills: v, avoid_skills: a.avoid_skills.filter((x) => !v.includes(x)) })} />
+        </div>
+        <div>
+          <p className="label">{t("pq_avoid_skills")}</p>
+          <SkillPicker tone="no" value={a.avoid_skills}
+            onChange={(v) => setA({ ...a, avoid_skills: v, wanted_skills: a.wanted_skills.filter((x) => !v.includes(x)) })} />
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className="label">{t("pq_familiarity")}</label>
+            <Seg value={a.familiarity} onChange={(v) => setA({ ...a, familiarity: v })}
+              options={(["decouverte", "aise", "expert"] as const).map((id) => ({ id, label: t(FAMILIARITY_KEY[id]) }))} />
+          </div>
+          <div>
+            <label className="label">{t("pq_work_mode")}</label>
+            <Seg value={a.work_mode} onChange={(v) => setA({ ...a, work_mode: v })}
+              options={(["seul", "binome", "ensemble"] as const).map((id) => ({ id, label: t(WORK_MODE_KEY[id]) }))} />
           </div>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="label">{t("pq_role")}</label>
-            <select className="input" value={a.role ?? ""} onChange={(e) => setA({ ...a, role: (e.target.value || null) as Skill | null })}>
-              <option value="">{t("pq_none")}</option>
-              {SKILLS.map((s) => <option key={s} value={s}>{t(skillKey(s))}</option>)}
-            </select>
-          </div>
-          <div>
             <label className="label">{t("pq_hours")}</label>
             <input type="number" min={1} max={60} className="input" value={a.max_hours_week}
               onChange={(e) => setA({ ...a, max_hours_week: Number(e.target.value) || 1 })} />
+          </div>
+          <div>
+            <label className="label">{t("pq_buffer")}</label>
+            <input type="number" min={0} max={30} className="input" value={a.buffer_days}
+              onChange={(e) => setA({ ...a, buffer_days: Math.max(0, Number(e.target.value) || 0) })} />
           </div>
         </div>
 
@@ -107,9 +126,8 @@ export default function ProjectSurvey({ project, open, onClose }: { project: Pro
         </div>
 
         <div>
-          <label className="label">{t("pq_buffer")}</label>
-          <input type="number" min={0} max={30} className="input w-28" value={a.buffer_days}
-            onChange={(e) => setA({ ...a, buffer_days: Math.max(0, Number(e.target.value) || 0) })} />
+          <label className="label">{t("pq_note")}</label>
+          <textarea className="input min-h-[70px]" maxLength={300} value={a.note} onChange={(e) => setA({ ...a, note: e.target.value })} placeholder={t("pq_note_ph")} />
         </div>
       </div>
     </WideModal>

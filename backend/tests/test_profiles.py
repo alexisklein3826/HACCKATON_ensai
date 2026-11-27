@@ -88,12 +88,21 @@ def test_draft_project_survey_then_activate(client):
 
     slides = p["tasks"][1]["id"]
     r = client.put(f"/api/projects/{p['id']}/answer", headers=b["h"], json={
-        "wanted_tasks": [slides], "max_hours_week": 4, "target": "max", "buffer_days": 3,
+        "wanted_skills": ["oral"], "avoid_skills": ["stats"], "max_hours_week": 4, "target": "max", "buffer_days": 3,
+        "familiarity": "decouverte", "work_mode": "ensemble", "note": "Partiels le 10",
         "unavailable": [(datetime.now() + timedelta(days=1)).date().isoformat()]})
     assert r.status_code == 200, r.text
     assert client.get("/api/me/pending-surveys", headers=b["h"]).json() == []
     ov = client.get(f"/api/projects/{p['id']}/answers", headers=a["h"]).json()
     assert [m["answered"] for m in ov["members"]] == [False, True] and ov["charter"]["buffer_days"] == 3
+    assert ov["ready"] is False and ov["charter"]["notes"][0]["note"] == "Partiels le 10"
+
+    # rétroplanning bloqué tant qu'Alexis n'a pas répondu
+    assert client.post(f"/api/projects/{p['id']}/activate", headers=a["h"]).status_code == 409
+    assert client.post(f"/api/groups/{g['id']}/projects/assign", headers=a["h"], json={
+        "deadline": deadline, "project_id": p["id"], "tasks": [{"title": "X", "est_hours": 1}]}).status_code == 409
+    client.put(f"/api/projects/{p['id']}/answer", headers=a["h"], json={"wanted_skills": ["stats"]})
+    assert client.get(f"/api/projects/{p['id']}/answers", headers=a["h"]).json()["ready"] is True
 
     act = client.post(f"/api/projects/{p['id']}/activate", headers=a["h"]).json()
     assert act["status"] == "active" and all(t["assignee_id"] for t in act["tasks"])
@@ -116,3 +125,19 @@ def test_slots_ideal_and_personal_schedule(client):
         "title": "TD", "subject": "Stat", "due": iso(day + timedelta(days=1)), "est_minutes": 90}).json()
     evs = client.post(f"/api/personal-tasks/{t['id']}/schedule", headers=a["h"]).json()
     assert sum(1 for _ in evs) >= 1 and all(e["slot_type"] == "perso" for e in evs)
+
+
+def test_draft_without_tasks_then_plan(client):
+    a, b, g = _group(client)
+    deadline = iso(datetime.now() + timedelta(days=12))
+    p = client.post(f"/api/groups/{g['id']}/projects", headers=a["h"], json={
+        "title": "Exposé", "deadline": deadline, "type": "oral", "status": "draft"}).json()
+    assert p["status"] == "draft" and p["tasks"] == []
+    tasks = [{"title": "Plan", "skill": "orga", "est_hours": 2}, {"title": "Diapos", "skill": "oral", "est_hours": 3}]
+    assert client.post(f"/api/projects/{p['id']}/plan", headers=a["h"], json={"tasks": tasks}).status_code == 409
+    for who in (a, b):
+        assert client.put(f"/api/projects/{p['id']}/answer", headers=who["h"], json={}).status_code == 200
+    r = client.post(f"/api/projects/{p['id']}/plan", headers=b["h"], json={"tasks": tasks})
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["status"] == "active" and len(out["tasks"]) == 2 and all(t["assignee_id"] for t in out["tasks"])

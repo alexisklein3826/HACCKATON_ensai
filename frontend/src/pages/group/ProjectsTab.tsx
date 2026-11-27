@@ -13,7 +13,8 @@ function ProjectCard({ project }: { project: Project }) {
   const ty = PROJECT_TYPES[project.type];
   const days = daysUntil(project.deadline);
   const done = project.tasks.filter((x) => x.status === "done").length;
-  const w = health ? SCHEDULE_STATUS[health.weather] : null;
+  const draft = project.status === "draft";
+  const w = health && !draft ? SCHEDULE_STATUS[health.weather] : null;
   return (
     <Link to={`/projets/${project.id}`}>
       <Card className="group h-full p-5 transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md">
@@ -22,6 +23,7 @@ function ProjectCard({ project }: { project: Project }) {
             <p className="text-xs font-medium text-slate-500">{ty.emoji} {t(ty.label)}</p>
             <h3 className="mt-1 font-semibold text-slate-900">{project.title}</h3>
           </div>
+          {draft && <span className="shrink-0 rounded-full bg-amber-500 px-2.5 py-1 text-[11px] font-bold uppercase text-white">{t("draft_badge")}</span>}
           {w && (
             <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${w.tone}`}>
               <span className={`h-1.5 w-1.5 rounded-full ${w.dot}`} /> {t(w.label)}

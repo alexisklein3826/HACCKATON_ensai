@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field, model_validator
 
 EventKind = Literal["cours", "perso", "reunion", "tache"]
 ProjectType = Literal["rapport", "oral", "code", "mixte"]
-Skill = Literal["code", "stats", "redaction", "oral", "biblio", "forme"]
+Skill = Literal["code", "stats", "redaction", "oral", "biblio", "forme", "orga"]
 Period = Literal["matin", "aprem", "soir"]
 SlotType = Literal["cm", "td", "tp", "perso", "sport", "groupe", "reunion", "autre"]
 Color = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
@@ -200,8 +200,8 @@ class ProjectCreate(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     deadline: datetime
     type: ProjectType = "rapport"
-    tasks: list[TaskDraft] = Field(min_length=1)
-    status: Literal["draft", "active"] = "active"  # draft : questionnaire d'équipe avant répartition
+    tasks: list[TaskDraft] = []  # vide pour un brouillon : le rétroplanning vient après le questionnaire
+    status: Literal["draft", "active"] = "active"  # draft : questionnaire d'équipe avant le rétroplanning
 
 
 class TaskRead(BaseModel):
@@ -319,6 +319,11 @@ class SuggestedTask(BaseModel):
 class AssignIn(BaseModel):
     deadline: datetime
     tasks: list[TaskDraft] = Field(min_length=1)
+    project_id: Optional[int] = None  # pour tenir compte des réponses au questionnaire du projet
+
+
+class ProjectPlanIn(BaseModel):
+    tasks: list[TaskDraft] = Field(min_length=1)
 
 
 class AssignedTask(TaskDraft):
@@ -370,6 +375,11 @@ class AnswerIn(BaseModel):
     target: Literal["valider", "bien", "max"] = "bien"
     unavailable: list[date] = []
     buffer_days: int = Field(default=2, ge=0, le=30)
+    wanted_skills: list[Skill] = Field(default=[], max_length=3)
+    avoid_skills: list[Skill] = []
+    familiarity: Literal["decouverte", "aise", "expert"] = "aise"
+    work_mode: Literal["seul", "binome", "ensemble"] = "binome"
+    note: str = Field(default="", max_length=300)
 
 
 class AnswerOut(AnswerIn):
@@ -390,11 +400,14 @@ class Charter(BaseModel):
     buffer_days: int
     internal_deadline: datetime
     capacity_week: float  # somme des heures max / semaine
+    work_modes: dict[str, int] = {}
+    notes: list[dict] = []  # [{"name": ..., "note": ...}]
 
 
 class AnswersOverview(BaseModel):
     members: list[MemberAnswerStatus]
     charter: Charter
+    ready: bool  # tout le groupe a rempli profil + questionnaire du projet
 
 
 class TeamMember(BaseModel):

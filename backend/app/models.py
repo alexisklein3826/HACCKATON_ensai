@@ -142,4 +142,9 @@ class ProjectAnswer(SQLModel, table=True):
     target: str = "bien"  # valider | bien | max
     unavailable: list = Field(default_factory=list, sa_column=Column(JSON))  # dates "AAAA-MM-JJ"
     buffer_days: int = 2
+    wanted_skills: list = Field(default_factory=list, sa_column=Column(JSON))  # ce que j'aimerais faire
+    avoid_skills: list = Field(default_factory=list, sa_column=Column(JSON))  # ce que je préfère éviter ici
+    familiarity: str = "aise"  # decouverte | aise | expert (niveau sur le sujet)
+    work_mode: str = "binome"  # seul | binome | ensemble
+    note: str = ""  # contraintes / remarques libres
     updated_at: datetime = Field(default_factory=datetime.now)

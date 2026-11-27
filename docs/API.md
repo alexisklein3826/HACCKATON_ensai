@@ -94,11 +94,12 @@ PersonalTask { id, title, subject, due, est_minutes, priority, done, done_at|nul
 
 ## Questionnaires & tâches à la main
 ```ts
-Profile   { skills: {code|stats|redaction|oral|biblio|forme: 1..5}, likes: Skill[], avoids: Skill[],
+Profile   { skills: {code|stats|redaction|oral|biblio|forme|orga: 1..5}, likes: Skill[], avoids: Skill[],
             availability: Period[7][] /* "matin"|"aprem"|"soir" */, wake_week, sleep_week, wake_weekend, sleep_weekend /* "HH:MM" */,
             chronotype: "matin"|"soir"|"neutre", meeting_mode: "presentiel"|"visio"|"indifferent",
             meeting_freq: "2/sem"|"1/sem"|"1/2sem"|"demande", contact }
-Answer    { wanted_tasks: id[], avoided_tasks: id[], role: Skill|null, max_hours_week, target: "valider"|"bien"|"max",
+Answer    { wanted_skills: Skill[] (3 max), avoid_skills: Skill[], familiarity: "decouverte"|"aise"|"expert",
+            work_mode: "seul"|"binome"|"ensemble", note, role: Skill|null, max_hours_week, target: "valider"|"bien"|"max",
             unavailable: "AAAA-MM-JJ"[], buffer_days }
 TaskDraft { title, phase?, skill?, est_hours, assignee_id?, start?, due?, order? }
 ```
@@ -112,7 +113,8 @@ TaskDraft { title, phase?, skill?, est_hours, assignee_id?, start?, due?, order?
 | GET | `/groups/{id}/projects/suggestions?type=&lang=` | — | tâches du gabarit (titre, phase, compétence, heures) |
 | POST | `/groups/{id}/projects/assign` | `{deadline, tasks: TaskDraft[]}` | tâches complétées (responsable + dates + `reasons`), rien n'est enregistré |
 | POST | `/groups/{id}/projects` | `{title, deadline, type, tasks: TaskDraft[], status: "draft"|"active"}` | `draft` : tâches sans sessions ; `active` : répartition + sessions |
-| POST | `/projects/{id}/activate` | — | « Répartir et valider » (questionnaires pris en compte) |
+| POST | `/projects/{id}/activate` | — | « Répartir et valider » — 409 tant que tout le groupe n'a pas répondu |
+| POST | `/projects/{id}/plan` | `{tasks: TaskDraft[]}` | rétroplanning d'un brouillon (409 si quelqu'un n'a pas rempli profil + questionnaire) |
 | POST | `/personal-tasks/{id}/schedule` | — | sessions posées dans l'agenda (sommeil / préférences respectés) |
 
 Les créneaux communs (`/groups/{id}/slots`) respectent les heures d'éveil de tous et renvoient `ideal: true` quand le créneau tombe dans les préférences de tous.

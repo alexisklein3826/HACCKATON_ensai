@@ -98,10 +98,18 @@ def test_group_slots_meeting_project_files(client):
     assert any(t["title"] == "Peer review" for t in en["tasks"])
     tasks = prev["tasks"]
     tasks[0]["assignee_id"] = b["user"]["id"]
-    p = client.post(f"/api/groups/{g['id']}/projects", headers=a["h"],
-                    json={"title": "Rapport", "deadline": deadline, "type": "rapport", "tasks": tasks})
-    assert p.status_code == 201, p.text
+    # projet actif directement : refusé tant que le groupe n'a pas répondu aux questionnaires
+    assert client.post(f"/api/groups/{g['id']}/projects", headers=a["h"], json={
+        "title": "Rapport", "deadline": deadline, "type": "rapport", "tasks": tasks}).status_code == 409
+    draft = client.post(f"/api/groups/{g['id']}/projects", headers=a["h"],
+                        json={"title": "Rapport", "deadline": deadline, "type": "rapport", "status": "draft"}).json()
+    for who in (a, b):
+        client.put("/api/me/profile", headers=who["h"], json={"availability": [["matin", "aprem", "soir"]] * 7})
+        client.put(f"/api/projects/{draft['id']}/answer", headers=who["h"], json={})
+    p = client.post(f"/api/projects/{draft['id']}/plan", headers=a["h"], json={"tasks": tasks})
+    assert p.status_code == 200, p.text
     p = p.json()
+    assert p["status"] == "active"
     assert p["tasks"][0]["assignee_id"] == b["user"]["id"]
     assert any(e["kind"] == "tache" for e in client.get("/api/events", headers=b["h"]).json())
 

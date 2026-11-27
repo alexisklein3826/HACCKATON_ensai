@@ -108,9 +108,9 @@ export default function ProjectPage() {
         actions={<Button variant="ghost" className="text-rose-600 hover:bg-rose-50" onClick={() => setConfirmDelete(true)}><Trash2 className="h-4 w-4" /> {t("delete")}</Button>}
       />
 
-      {user && <ProjectSurveyPanel project={project} me={user.id} />}
+      {user && <ProjectSurveyPanel project={project} group={group} me={user.id} />}
 
-      {health && w && (
+      {project.status !== "draft" && health && w && (
         <div className="mb-8 grid gap-4 lg:grid-cols-2">
           <Card className="p-5">
             <div className="flex items-center gap-3">
@@ -151,7 +151,7 @@ export default function ProjectPage() {
         </div>
       )}
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className={clsx("grid gap-4 md:grid-cols-3", project.status === "draft" && "hidden")}>
         {ORDER.map((status) => {
           const col = project.tasks.filter((x) => x.status === status);
           return (

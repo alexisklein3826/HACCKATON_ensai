@@ -38,6 +38,8 @@ def member_contexts(session: Session, project: Project | None, members: list[Use
             wanted=set(ans.wanted_tasks or []) if ans else set(),
             avoided=set(ans.avoided_tasks or []) if ans else set(),
             role=ans.role if ans else None,
+            roles=set(ans.wanted_skills or []) if ans else set(),
+            avoid_skills=set(ans.avoid_skills or []) if ans else set(),
         ))
     return out
 
@@ -57,7 +59,21 @@ def compute_charter(session: Session, project: Project, members: list[User]) -> 
         targets=dict(targets), divergent="valider" in targets and "max" in targets,
         buffer_days=buffer, internal_deadline=project.deadline - timedelta(days=buffer),
         capacity_week=capacity,
+        work_modes=dict(Counter(a.work_mode for a in answers if a.work_mode)),
+        notes=[{"name": m.display_name, "note": a.note} for m in members
+               for a in answers if a.user_id == m.id and (a.note or "").strip()],
     )
+
+
+def missing_members(session: Session, project: Project, members: list[User]) -> list[User]:
+    """Membres qui n'ont pas encore rempli leur profil de compte ou le questionnaire du projet."""
+    return [m for m in members if session.get(UserProfile, m.id) is None
+            or session.get(ProjectAnswer, (project.id, m.id)) is None]
+
+
+def require_ready(session: Session, project: Project, members: list[User]) -> None:
+    if missing_members(session, project, members):
+        raise HTTPException(409, "Tout le groupe doit d'abord répondre aux questionnaires")
 
 
 def _project_for(session: Session, project_id: int, user: User) -> Project:
@@ -120,6 +136,7 @@ def answers_overview(project_id: int, session: SessionDep, user: CurrentUser):
         members=[MemberAnswerStatus(user=user_read(m), answered=session.get(ProjectAnswer, (p.id, m.id)) is not None,
                                     has_profile=session.get(UserProfile, m.id) is not None) for m in members],
         charter=compute_charter(session, p, members),
+        ready=not missing_members(session, p, members),
     )
 
 

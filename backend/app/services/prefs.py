@@ -7,7 +7,7 @@ from datetime import date, datetime, time, timedelta
 
 Interval = tuple[datetime, datetime]
 
-SKILLS = ["code", "stats", "redaction", "oral", "biblio", "forme"]
+SKILLS = ["code", "stats", "redaction", "oral", "biblio", "forme", "orga"]
 PERIODS = {"matin": (time(8), time(12)), "aprem": (time(13), time(18)), "soir": (time(18), time(22))}
 MARGIN = timedelta(hours=1)  # pas de session juste après le réveil / juste avant le coucher
 

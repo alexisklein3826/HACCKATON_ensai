@@ -27,6 +27,9 @@ def _migrate() -> None:
         "events": [("subject", "VARCHAR"), ("slot_type", "VARCHAR"), ("color", "VARCHAR"), ("rsvp", "VARCHAR")],
         "projects": [("status", "VARCHAR DEFAULT 'active'"), ("created_by", "INTEGER")],
         "tasks": [("skill", "VARCHAR")],
+        "project_answers": [("wanted_skills", "JSON"), ("avoid_skills", "JSON"),
+                            ("familiarity", "VARCHAR DEFAULT 'aise'"), ("work_mode", "VARCHAR DEFAULT 'binome'"),
+                            ("note", "VARCHAR DEFAULT ''")],
         "users": [("avatar", "TEXT")],
     }
     with engine.begin() as conn:

@@ -6,8 +6,8 @@ from sqlmodel import Session, select
 
 from app.deps import CurrentUser, SessionDep, group_members, require_member
 from app.models import Event, Project, ProjectAnswer, Task, User, UserProfile, not_declined
-from app.routers.profiles import blocked_days, compute_charter, member_contexts
-from app.schemas import (AlertOut, AssignIn, AssignOut, HealthOut, MemberHealth, MemberLoad, PlanIn, PlannedTask,
+from app.routers.profiles import blocked_days, compute_charter, member_contexts, require_ready
+from app.schemas import (AlertOut, AssignIn, AssignOut, ProjectPlanIn, HealthOut, MemberHealth, MemberLoad, PlanIn, PlannedTask,
                          PlanPreview, ProjectCreate, ProjectRead, ProjectType, SuggestedTask, TaskRead, TaskUpdate)
 from app.services.planner import assign_tasks, compute_load, place_sessions, plan_project, suggest_tasks
 from app.services.prefs import awake, chrono_rank, preferred, prefs_of
@@ -89,6 +89,10 @@ def create_project(group_id: int, data: ProjectCreate, session: SessionDep, user
     """Valide le planning : crée le projet, ses tâches, et pose les sessions dans les agendas."""
     require_member(session, group_id, user)
     member_ids = {m.id for m in group_members(session, group_id)}
+    if data.status == "active" and len(member_ids) > 1:
+        raise HTTPException(409, "Tout le groupe doit d'abord répondre aux questionnaires")
+    if data.status == "active" and not data.tasks:
+        raise HTTPException(422, "Ajoutez au moins une tâche")
     if any(t.assignee_id is not None and t.assignee_id not in member_ids for t in data.tasks):
         raise HTTPException(422, "Une tâche est assignée à un non-membre du groupe")
     project = Project(group_id=group_id, title=data.title, deadline=data.deadline, type=data.type,
@@ -125,6 +129,8 @@ def delete_project(project_id: int, session: SessionDep, user: CurrentUser):
         for ev in session.exec(select(Event).where(Event.task_id == t.id)):
             session.delete(ev)
         session.delete(t)
+    for a in session.exec(select(ProjectAnswer).where(ProjectAnswer.project_id == p.id)).all():
+        session.delete(a)  # réponses au questionnaire du projet
     session.delete(p)
     session.commit()
 
@@ -224,7 +230,15 @@ def assign_preview(group_id: int, data: AssignIn, session: SessionDep, user: Cur
     now = datetime.now().replace(second=0, microsecond=0)
     if data.deadline <= now:
         raise HTTPException(422, "La deadline doit être dans le futur")
-    tasks = assign_tasks([t.model_dump() for t in data.tasks], member_contexts(session, None, members), now, data.deadline, 1)
+    project, buffer = None, 1
+    if data.project_id is not None:
+        project = _get_project(session, data.project_id, user)
+        if project.group_id != group_id:
+            raise HTTPException(404, "Projet introuvable")
+        require_ready(session, project, members)
+        buffer = compute_charter(session, project, members).buffer_days
+    tasks = assign_tasks([t.model_dump() for t in data.tasks], member_contexts(session, project, members), now,
+                         data.deadline, buffer)
     load = {m.id: 0.0 for m in members}
     for t in tasks:
         if t.get("assignee_id") in load:
@@ -239,6 +253,7 @@ def activate_project(project_id: int, session: SessionDep, user: CurrentUser):
     (profils + réponses au projet), puis pose les sessions dans les agendas."""
     p = _get_project(session, project_id, user)
     members = group_members(session, p.group_id)
+    require_ready(session, p, members)
     charter = compute_charter(session, p, members)
     tasks = session.exec(select(Task).where(Task.project_id == p.id).order_by(Task.order)).all()
     now = datetime.now().replace(second=0, microsecond=0)
@@ -253,6 +268,42 @@ def activate_project(project_id: int, session: SessionDep, user: CurrentUser):
     session.flush()
     for t in tasks:
         schedule_task(session, t, p)
+    session.commit()
+    session.refresh(p)
+    return project_read(session, p)
+
+
+@router.post("/projects/{project_id}/plan", response_model=ProjectRead)
+def plan_project_tasks(project_id: int, data: ProjectPlanIn, session: SessionDep, user: CurrentUser):
+    """Rétroplanning d'un projet brouillon : possible seulement quand tout le groupe a rempli ses
+    questionnaires. Enregistre les tâches, complète responsables / dates selon les réponses,
+    pose les sessions et passe le projet en « active »."""
+    p = _get_project(session, project_id, user)
+    members = group_members(session, p.group_id)
+    require_ready(session, p, members)
+    member_ids = {m.id for m in members}
+    if any(t.assignee_id is not None and t.assignee_id not in member_ids for t in data.tasks):
+        raise HTTPException(422, "Une tâche est assignée à un non-membre du groupe")
+    for old in session.exec(select(Task).where(Task.project_id == p.id)).all():
+        for ev in session.exec(select(Event).where(Event.task_id == old.id)):
+            session.delete(ev)
+        session.delete(old)
+    session.flush()
+    charter = compute_charter(session, p, members)
+    now = datetime.now().replace(second=0, microsecond=0)
+    drafts = assign_tasks([t.model_dump(exclude={"order"}) for t in data.tasks], member_contexts(session, p, members),
+                          now, p.deadline, charter.buffer_days)
+    p.status = "active"
+    session.add(p)
+    tasks = []
+    for i, t in enumerate(drafts):
+        task = Task(project_id=p.id, title=t["title"], phase=t.get("phase") or "", skill=t.get("skill"),
+                    est_hours=t["est_hours"], assignee_id=t.get("assignee_id"), start=t["start"], due=t["due"], order=i)
+        session.add(task)
+        tasks.append(task)
+    session.flush()
+    for task in tasks:
+        schedule_task(session, task, p)
     session.commit()
     session.refresh(p)
     return project_read(session, p)

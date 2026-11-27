@@ -1,11 +1,14 @@
 import type { Answer, Period, Profile, Reason, Skill } from "../api";
 import type { Key } from "../i18n";
 
-export const SKILLS: Skill[] = ["code", "stats", "redaction", "oral", "biblio", "forme"];
+export const SKILLS: Skill[] = ["redaction", "stats", "biblio", "oral", "forme", "code", "orga"];
 export const PERIODS: Period[] = ["matin", "aprem", "soir"];
 export const DAYS = [0, 1, 2, 3, 4, 5, 6];
 
 export const skillKey = (s: Skill) => `skill_${s}` as Key;
+export const skillDescKey = (s: Skill) => `skill_${s}_desc` as Key;
+export const FAMILIARITY_KEY: Record<string, Key> = { decouverte: "fam_decouverte", aise: "fam_aise", expert: "fam_expert" };
+export const WORK_MODE_KEY: Record<string, Key> = { seul: "wm_seul", binome: "wm_binome", ensemble: "wm_ensemble" };
 export const periodKey = (p: Period) => `period_${p}` as Key;
 export const dayKey = (d: number) => `day_${d}` as Key;
 export const FREQ_KEY: Record<string, Key> = { "2/sem": "freq_2sem", "1/sem": "freq_1sem", "1/2sem": "freq_12sem", demande: "freq_demande" };
@@ -24,6 +27,7 @@ export const defaultProfile = (): Profile => ({
 
 export const defaultAnswer = (): Answer => ({
   wanted_tasks: [], avoided_tasks: [], role: null, max_hours_week: 6, target: "bien", unavailable: [], buffer_days: 2,
+  wanted_skills: [], avoid_skills: [], familiarity: "aise", work_mode: "binome", note: "",
 });
 
 /** « Pourquoi ? » d'une proposition de responsable */
