@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { ArrowRight, Check, ClipboardList, ListChecks, Mail, Users } from "lucide-react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { api, personalApi, surveyApi, type CalEvent, type PersonalTask } from "../api";
@@ -10,7 +11,7 @@ import { AvatarStack, Card, EmptyState, Spinner } from "../components/ui";
 import { useI18n } from "../i18n";
 import { colorOf, labelOf } from "../lib/agenda";
 import { PERSO, PRIORITY } from "../lib/constants";
-import { addDays, fmtDate, fmtDayLong, fmtTime, sameDay, startOfDay, toLocalISO } from "../lib/dates";
+import { addDays, fmtDate, fmtDay, fmtDayLong, fmtTime, sameDay, startOfDay, toLocalISO } from "../lib/dates";
 
 function EventRow({ e }: { e: CalEvent }) {
   return (
@@ -62,6 +63,7 @@ export default function Dashboard() {
   const { t, tErr } = useI18n();
   const today = startOfDay(new Date());
   const in7 = addDays(today, 7);
+  const [dayOffset, setDayOffset] = useState(0); // 0 = aujourd'hui, 1 = demain, …
   const { data: events, isLoading } = useQuery({
     queryKey: ["events", toLocalISO(today), toLocalISO(in7)],
     queryFn: () => api.events.list(toLocalISO(today), toLocalISO(in7)),
@@ -83,7 +85,10 @@ export default function Dashboard() {
 
   const now = new Date();
   const upcoming = (events ?? []).filter((e) => new Date(e.end) > now && e.slot_type !== "autre");
-  const todayEvents = upcoming.filter((e) => sameDay(new Date(e.start), now));
+  const selectedDay = addDays(today, dayOffset);
+  // Aujourd'hui : seulement ce qui reste ; autres jours : toute la journée
+  const todayEvents = (dayOffset === 0 ? upcoming : (events ?? []).filter((e) => e.slot_type !== "autre"))
+    .filter((e) => sameDay(new Date(e.start), selectedDay));
   const next = upcoming.filter((e) => e.kind === "tache" || e.kind === "reunion").filter((e) => !sameDay(new Date(e.start), now)).slice(0, 6);
   const firstName = user?.display_name.split(" ")[0] ?? "";
 
@@ -143,12 +148,34 @@ export default function Dashboard() {
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="p-5">
           <div className="mb-2 flex items-center justify-between">
-            <h2 className="font-semibold text-slate-800">{t("today")}</h2>
+            <h2 className="font-semibold capitalize text-slate-800">
+              {dayOffset === 0 ? t("today") : dayOffset === 1 ? t("due_tomorrow") : fmtDayLong(selectedDay)}
+            </h2>
             <Link to="/agenda" className="text-sm font-medium text-brand-600 hover:underline">{t("agenda_link")}</Link>
+          </div>
+          {/* Choix du jour : aujourd'hui, demain, puis les jours suivants */}
+          <div className="-mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-1">
+            {Array.from({ length: 7 }, (_, i) => {
+              const d = addDays(today, i);
+              const n = (events ?? []).filter((e) => e.slot_type !== "autre" && sameDay(new Date(e.start), d)
+                && (i > 0 || new Date(e.end) > now)).length;
+              return (
+                <button key={i} onClick={() => setDayOffset(i)}
+                  className={clsx("flex shrink-0 flex-col items-center rounded-xl px-3 py-1.5 text-xs font-semibold ring-1 ring-inset transition",
+                    dayOffset === i ? "bg-brand-600 text-onbrand ring-brand-600" : "text-slate-600 ring-slate-200 hover:bg-slate-100")}>
+                  <span className="capitalize">
+                    {i === 0 ? t("today") : i === 1 ? t("due_tomorrow") : fmtDay(d).split(" ")[0]}
+                  </span>
+                  <span className={clsx("text-[10px] font-medium", dayOffset === i ? "opacity-80" : "text-slate-400")}>
+                    {String(d.getDate()).padStart(2, "0")}/{String(d.getMonth() + 1).padStart(2, "0")} · {n}
+                  </span>
+                </button>
+              );
+            })}
           </div>
           {isLoading ? <Spinner /> : todayEvents.length ? (
             <div className="divide-y divide-slate-100">{todayEvents.map((e) => <EventRow key={e.id} e={e} />)}</div>
-          ) : <p className="py-8 text-center text-sm text-slate-500">{t("today_empty")}</p>}
+          ) : <p className="py-8 text-center text-sm text-slate-500">{dayOffset === 0 ? t("today_empty") : t("day_empty")}</p>}
         </Card>
 
         <Card className="p-5">
