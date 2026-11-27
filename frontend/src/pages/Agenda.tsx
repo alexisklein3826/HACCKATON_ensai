@@ -11,11 +11,11 @@ import { CalendarPlus, MapPin, Trash2, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import { api, type CalEvent, type EventKind } from "../api";
+import { api, personalApi, type CalEvent, type EventKind, type PersonalTask } from "../api";
 import { Button, Card, Modal, PageHeader } from "../components/ui";
 import { useI18n, type Lang } from "../i18n";
-import { KIND } from "../lib/constants";
-import { fmtDayLong, fmtTime, fromInputs, toDateInput, toLocalISO, toTimeInput } from "../lib/dates";
+import { KIND, PERSO, PRIORITY } from "../lib/constants";
+import { fmtDate, fmtDayLong, fmtMinutes, fmtTime, fromInputs, toDateInput, toLocalISO, toTimeInput } from "../lib/dates";
 
 const FC_LOCALES: Record<Lang, LocaleInput> = { fr: frLocale, en: enLocale, es: esLocale };
 const DMY = { day: "2-digit", month: "2-digit", year: "numeric" } as const;
@@ -29,6 +29,13 @@ export default function Agenda() {
   const [range, setRange] = useState<{ start: string; end: string } | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [selected, setSelected] = useState<CalEvent | null>(null);
+  const [selectedTask, setSelectedTask] = useState<PersonalTask | null>(null);
+  const { data: personal = [] } = useQuery({ queryKey: ["personal"], queryFn: personalApi.list });
+  const toggleTask = useMutation({
+    mutationFn: (x: PersonalTask) => personalApi.update(x.id, { done: !x.done }),
+    onSuccess: (x) => { if (x.done) toast.success(t("task_completed")); setSelectedTask(null); qc.invalidateQueries({ queryKey: ["personal"] }); },
+    onError: (e) => toast.error(tErr(e)),
+  });
 
   const { data: events = [] } = useQuery({
     queryKey: ["events", range?.start, range?.end],
@@ -72,6 +79,10 @@ export default function Agenda() {
   }
 
   function onClick(arg: EventClickArg) {
+    if (arg.event.id.startsWith("p")) {
+      setSelectedTask(personal.find((x) => `p${x.id}` === arg.event.id) ?? null);
+      return;
+    }
     const ev = events.find((e) => e.id === Number(arg.event.id));
     if (ev) setSelected(ev);
   }
@@ -105,6 +116,9 @@ export default function Agenda() {
             <span className="h-3 w-3 rounded" style={{ backgroundColor: KIND[k].color }} /> {t(KIND[k].label)}
           </span>
         ))}
+        <span className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
+          <span className="h-3 w-3 rounded" style={{ backgroundColor: PERSO.color }} /> {t("badge_perso")} · {t("nav_personal")}
+        </span>
       </div>
 
       <Card className="p-3 sm:p-4">
@@ -120,7 +134,8 @@ export default function Agenda() {
           height="72vh"
           slotMinTime="07:30:00"
           slotMaxTime="22:00:00"
-          allDaySlot={false}
+          allDaySlot
+          allDayContent={t("badge_perso")}
           nowIndicator
           weekends
           selectable
@@ -128,10 +143,18 @@ export default function Agenda() {
           select={onSelect}
           eventClick={onClick}
           datesSet={(arg) => setRange({ start: toLocalISO(arg.start), end: toLocalISO(arg.end) })}
-          events={events.map((e) => ({
-            id: String(e.id), title: e.title, start: e.start, end: e.end,
-            backgroundColor: KIND[e.kind].bg, borderColor: KIND[e.kind].color, textColor: "#0f172a",
-          }))}
+          events={[
+            ...events.map((e) => ({
+              id: String(e.id), title: e.title, start: e.start, end: e.end,
+              backgroundColor: KIND[e.kind].bg, borderColor: KIND[e.kind].color, textColor: "#0f172a",
+            })),
+            // Travail personnel : affiché le jour de l'échéance, dans la ligne « journée »
+            ...personal.map((x) => ({
+              id: `p${x.id}`, title: `${x.done ? "✓ " : ""}${x.title}`, start: x.due.slice(0, 10), allDay: true,
+              backgroundColor: PERSO.bg, borderColor: PERSO.color, textColor: "#064e3b",
+              classNames: x.done ? ["line-through", "opacity-60"] : [],
+            })),
+          ]}
         />
       </Card>
 
@@ -170,6 +193,31 @@ export default function Agenda() {
             {selected.kind === "reunion" && selected.group_id && (
               <Link className="font-semibold text-brand-600 hover:underline" to={`/groupes/${selected.group_id}`}>{t("see_group_arrow")}</Link>
             )}
+          </div>
+        )}
+      </Modal>
+
+      {/* Tâche de travail personnel */}
+      <Modal open={!!selectedTask} onClose={() => setSelectedTask(null)} title={selectedTask?.title ?? ""}
+        footer={selectedTask && <>
+          <Link to="/travail" className="mr-auto self-center text-sm font-medium text-brand-600 hover:underline">{t("open_personal")}</Link>
+          <Button variant={selectedTask.done ? "secondary" : "primary"} loading={toggleTask.isPending} onClick={() => toggleTask.mutate(selectedTask)}>
+            {selectedTask.done ? t("filter_todo") : t("mark_done")}
+          </Button>
+        </>}>
+        {selectedTask && (
+          <div className="space-y-3 text-sm">
+            <div className="flex flex-wrap gap-2">
+              <span className="inline-flex rounded-full px-2 py-0.5 text-xs font-semibold" style={{ backgroundColor: PERSO.bg, color: "#047857" }}>
+                {t("badge_perso")} · {selectedTask.subject}
+              </span>
+              <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ${PRIORITY[selectedTask.priority].cls}`}>
+                {t(PRIORITY[selectedTask.priority].label)}
+              </span>
+            </div>
+            <p className="text-slate-700">{t("deadline")} : {fmtDate(selectedTask.due)} · {fmtTime(selectedTask.due)}</p>
+            <p className="text-slate-600">{t("duration")} : {fmtMinutes(selectedTask.est_minutes)}
+              {selectedTask.focus_minutes > 0 && <> · 🍅 {t("focus_total", { n: selectedTask.focus_minutes })}</>}</p>
           </div>
         )}
       </Modal>

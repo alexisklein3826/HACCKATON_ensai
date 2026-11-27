@@ -38,3 +38,21 @@ export function daysUntil(s: string): number {
   return Math.ceil((new Date(s).getTime() - Date.now()) / 86_400_000);
 }
 export const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+
+/** "1h30", "1 h 30", "90", "90min", "45 min", "1.5h", "1:30" -> minutes (null si invalide) */
+export function parseDuration(input: string): number | null {
+  const s = input.trim().toLowerCase().replace(/\s+/g, "").replace(",", ".");
+  if (!s) return null;
+  let m: RegExpMatchArray | null;
+  if ((m = s.match(/^(\d+(?:\.\d+)?)h(\d{1,2})?(?:min|m)?$/))) return Math.round(parseFloat(m[1]) * 60 + (m[2] ? +m[2] : 0));
+  if ((m = s.match(/^(\d+):(\d{2})$/))) return +m[1] * 60 + +m[2];
+  if ((m = s.match(/^(\d+)(?:min|mn|m)?$/))) return +m[1];
+  return null;
+}
+/** 90 -> "1h30", 45 -> "45 min", 120 -> "2h" */
+export const fmtMinutes = (min: number) => {
+  const h = Math.floor(min / 60), m = min % 60;
+  return h ? `${h}h${m ? pad(m) : ""}` : `${m} min`;
+};
+/** lundi 00:00 de la semaine courante */
+export const startOfWeek = (d = new Date()) => { const r = startOfDay(d); r.setDate(r.getDate() - ((r.getDay() + 6) % 7)); return r; };

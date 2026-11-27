@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
-import { CalendarDays, LayoutDashboard, Settings, Users } from "lucide-react";
+import { CalendarDays, LayoutDashboard, ListChecks, Settings, Users } from "lucide-react";
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
@@ -21,6 +21,7 @@ export default function Layout() {
   const NAV = [
     { to: "/", label: t("nav_dashboard"), icon: LayoutDashboard, end: true },
     { to: "/agenda", label: t("nav_agenda"), icon: CalendarDays, end: false },
+    { to: "/travail", label: t("nav_personal"), icon: ListChecks, end: true },
     { to: "/groupes", label: t("nav_groups"), icon: Users, end: true },
   ];
 

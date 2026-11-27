@@ -79,3 +79,19 @@ class GroupFile(SQLModel, table=True):
     size: int = 0
     uploaded_by: int = Field(foreign_key="users.id")
     uploaded_at: datetime = Field(default_factory=datetime.now)
+
+
+class PersonalTask(SQLModel, table=True):
+    """Travail personnel (hors projets de groupe) : devoirs, révisions, démarches..."""
+    __tablename__ = "personal_tasks"
+    id: Optional[int] = Field(default=None, primary_key=True)
+    owner_id: int = Field(foreign_key="users.id", index=True)
+    title: str
+    subject: str = "Général"
+    due: datetime = Field(index=True)
+    est_minutes: int = 60
+    priority: str = "medium"  # low | medium | high
+    done: bool = False
+    done_at: Optional[datetime] = None
+    focus_minutes: int = 0  # temps cumulé en sessions Pomodoro
+    created_at: datetime = Field(default_factory=datetime.now)

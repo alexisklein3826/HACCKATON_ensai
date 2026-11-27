@@ -73,3 +73,16 @@ Flux front du rétroplanning : formulaire → `plan-preview` → tableau avec un
 | POST | `/groups/{id}/files` | multipart `file`, `subject` | 201 `FileItem` (25 Mo max) |
 | GET | `/files/{id}/download` | — | binaire (fetch avec header → blob) |
 | DELETE | `/files/{id}` | — | 204 |
+
+## Travail personnel (privé : seul le propriétaire voit ses tâches)
+```ts
+PersonalTask { id, title, subject, due, est_minutes, priority, done, done_at|null, focus_minutes, created_at }
+             // priority: "low" | "medium" | "high" ; focus_minutes = temps cumulé en sessions Pomodoro
+```
+| Méthode | Route | Corps | Réponse |
+|---|---|---|---|
+| GET | `/personal-tasks` | — | `PersonalTask[]` (triées par échéance) |
+| POST | `/personal-tasks` | `{title, subject, due, est_minutes(5..1440), priority}` | 201 `PersonalTask` |
+| PATCH | `/personal-tasks/{id}` | champs partiels + `done` (met à jour `done_at`) | `PersonalTask` |
+| DELETE | `/personal-tasks/{id}` | — | 204 |
+| POST | `/personal-tasks/{id}/focus` | `{minutes(1..180)}` | `PersonalTask` (ajoute une session Pomodoro) |

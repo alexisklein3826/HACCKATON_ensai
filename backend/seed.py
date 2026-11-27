@@ -12,7 +12,7 @@ from sqlmodel import Session, SQLModel, select
 
 from app.auth import hash_password
 from app.db import BASE_DIR, UPLOAD_DIR, engine, init_db
-from app.models import Event, Group, Membership, Project, Task, User
+from app.models import Event, Group, Membership, PersonalTask, Project, Task, User
 from app.routers.events import import_ics_for_user
 from app.routers.files import save_group_file
 from app.routers.projects import schedule_task
@@ -58,6 +58,63 @@ FILES = [
      "# Fiche — Tests d'hypothèses\n- H0 / H1, risque α, p-valeur\n- Student (moyennes, normalité) vs Wilcoxon (non paramétrique)\n"
      "- Chi² d'indépendance\n- IC à 95 % : x̄ ± t(n-1) · s/√n\n"),
 ]
+
+
+# Travail personnel : (titre, matière, jours avant échéance, heure, minutes estimées, priorité, état)
+# état : "todo" | "done" (terminée cette semaine) | "done_old"
+PERSONAL = {
+    "alexis": [
+        ("Finir la feuille de TD 6 de probas", "Probabilités", 0, "18:00", 90, "high", "todo"),
+        ("Relire le cours sur les lois continues", "Probabilités", 0, "22:00", 45, "medium", "todo"),
+        ("Exercices sur les intervalles de confiance", "Statistique", 2, "23:59", 120, "high", "todo"),
+        ("TP Python : classes et héritage", "Python", 4, "23:59", 150, "medium", "todo"),
+        ("Fiche de vocabulaire Anglais S1", "Anglais", 6, "23:59", 30, "low", "todo"),
+        ("Dossier de demande APL (CAF)", "Administratif", -1, "23:59", 40, "high", "todo"),
+        ("Réviser le partiel d'optimisation", "Révisions", -2, "20:00", 120, "high", "done"),
+        ("Rendre le quiz Moodle de BDD", "Bases de données", -3, "23:59", 30, "medium", "done"),
+    ],
+    "remi": [
+        ("Requêtes SQL du TP 3 (jointures)", "Bases de données", 0, "20:00", 75, "high", "todo"),
+        ("Revoir la méthode de Newton", "Optimisation", 0, "23:00", 45, "medium", "todo"),
+        ("Fiche de synthèse : tests du chi²", "Statistique", 3, "23:59", 60, "medium", "todo"),
+        ("Préparer l'oral d'anglais (5 min)", "Anglais", 5, "14:00", 90, "high", "todo"),
+        ("Lecture : croissance et développement durable", "Économie", 8, "23:59", 60, "low", "todo"),
+        ("Renouveler la carte Korrigo", "Administratif", 1, "18:00", 20, "low", "todo"),
+        ("Exercices de probas (lois discrètes)", "Probabilités", -1, "23:59", 90, "medium", "done"),
+        ("Corriger le TP Python 2", "Python", -2, "23:59", 60, "medium", "done"),
+    ],
+    "marius": [
+        ("DM de statistique inférentielle", "Statistique", 0, "23:59", 120, "high", "todo"),
+        ("Réviser les matrices pour l'optimisation", "Maths", 1, "23:59", 60, "medium", "todo"),
+        ("Projet Python : tests unitaires", "Python", 3, "23:59", 120, "high", "todo"),
+        ("Résumé du chapitre 4 d'économie", "Économie", 4, "23:59", 45, "low", "todo"),
+        ("Candidature stage de 1A (lettre + CV)", "Administratif", 9, "23:59", 90, "medium", "todo"),
+        ("Flashcards probabilités", "Révisions", -1, "23:59", 30, "low", "todo"),
+        ("Rendre l'exercice de BDD (modèle E/A)", "Bases de données", -2, "23:59", 60, "high", "done"),
+        ("Vocabulaire anglais unit 5", "Anglais", -4, "23:59", 30, "low", "done_old"),
+    ],
+}
+
+
+def seed_personal(s: Session, users: dict[str, User], now: datetime) -> int:
+    monday = datetime.combine((now - timedelta(days=now.weekday())).date(), time(9))
+    n = 0
+    for username, tasks in PERSONAL.items():
+        for i, (title, subject, days, hhmm, minutes, prio, state) in enumerate(tasks):
+            h, m = map(int, hhmm.split(":"))
+            due = datetime.combine((now + timedelta(days=days)).date(), time(h, m))
+            done_at = None
+            if state == "done":  # terminée cette semaine (au plus tôt lundi)
+                done_at = max(monday, min(due, now) - timedelta(hours=3))
+            elif state == "done_old":
+                done_at = due - timedelta(hours=5)
+            s.add(PersonalTask(owner_id=users[username].id, title=title, subject=subject, due=due,
+                               est_minutes=minutes, priority=prio, done=done_at is not None, done_at=done_at,
+                               focus_minutes=25 * (i % 3) if done_at or i % 2 else 0,
+                               created_at=now - timedelta(days=7)))
+            n += 1
+    s.commit()
+    return n
 
 
 def common_slot(s: Session, user_ids: list[int], start: datetime, end: datetime, minutes: int = 60):
@@ -138,6 +195,7 @@ def main() -> None:
             save_group_file(s, g.id, users[who].id, name, content.encode(), subject, ctype)
 
         print(f"  Groupe « {g.name} » (code {g.invite_code}) : {len(tasks)} tâches, 2 réunions, {len(FILES)} fichiers")
+        print(f"  {seed_personal(s, users, now)} tâches de travail personnel")
 
     print(f"Base prête. Comptes : {', '.join(t[0] for t in TEAM)} — mot de passe : {PASSWORD}")
 

@@ -27,3 +27,13 @@ export const SCHEDULE_STATUS = {
   nuageux: { dot: "bg-amber-500", label: "status_nuageux", tone: "text-amber-700 bg-amber-50 ring-amber-200", text: "text-amber-600" },
   pluie: { dot: "bg-rose-500", label: "status_pluie", tone: "text-rose-700 bg-rose-50 ring-rose-200", text: "text-rose-600" },
 } as const satisfies Record<string, { dot: string; label: Key; tone: string; text: string }>;
+
+// Travail personnel
+export const PERSO = { color: "#10b981", bg: "#d1fae5" }; // badge « Perso », distinct de Cours / Travail projet
+export const PRIORITY: Record<"low" | "medium" | "high", { label: Key; cls: string; rank: number }> = {
+  high: { label: "prio_high", cls: "bg-rose-50 text-rose-700 ring-rose-200", rank: 0 },
+  medium: { label: "prio_medium", cls: "bg-amber-50 text-amber-700 ring-amber-200", rank: 1 },
+  low: { label: "prio_low", cls: "bg-slate-100 text-slate-600 ring-slate-200", rank: 2 },
+};
+export const SUBJECT_PRESETS = ["Statistique", "Probabilités", "Maths", "Python", "Optimisation", "Bases de données",
+  "Économie", "Anglais", "Révisions", "Administratif"];

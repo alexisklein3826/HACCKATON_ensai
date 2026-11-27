@@ -143,3 +143,20 @@ export const api = {
     remove: (id: number) => request<void>(`/files/${id}`, { method: "DELETE" }),
   },
 };
+
+// --- Travail personnel -------------------------------------------------------
+export type Priority = "low" | "medium" | "high";
+export type PersonalTask = {
+  id: number; title: string; subject: string; due: string; est_minutes: number; priority: Priority;
+  done: boolean; done_at: string | null; focus_minutes: number; created_at: string;
+};
+export type PersonalTaskInput = { title: string; subject: string; due: string; est_minutes: number; priority: Priority };
+
+export const personalApi = {
+  list: () => request<PersonalTask[]>("/personal-tasks"),
+  create: (t: PersonalTaskInput) => request<PersonalTask>("/personal-tasks", { body: t }),
+  update: (id: number, t: Partial<PersonalTaskInput> & { done?: boolean }) =>
+    request<PersonalTask>(`/personal-tasks/${id}`, { method: "PATCH", body: t }),
+  remove: (id: number) => request<void>(`/personal-tasks/${id}`, { method: "DELETE" }),
+  focus: (id: number, minutes: number) => request<PersonalTask>(`/personal-tasks/${id}/focus`, { body: { minutes } }),
+};

@@ -8,6 +8,7 @@ import GroupPage from "./pages/GroupPage";
 import Groups from "./pages/Groups";
 import Login from "./pages/Login";
 import ProjectPage from "./pages/ProjectPage";
+import PersonalWork from "./pages/PersonalWork";
 import Settings from "./pages/Settings";
 
 export default function App() {
@@ -26,6 +27,7 @@ export default function App() {
       <Route element={<Layout />}>
         <Route index element={<Dashboard />} />
         <Route path="agenda" element={<Agenda />} />
+        <Route path="travail" element={<PersonalWork />} />
         <Route path="groupes" element={<Groups />} />
         <Route path="groupes/:groupId" element={<GroupPage />} />
         <Route path="projets/:projectId" element={<ProjectPage />} />

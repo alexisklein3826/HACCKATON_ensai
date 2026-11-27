@@ -216,3 +216,41 @@ class FileRead(BaseModel):
     size: int
     uploaded_by: UserRead
     uploaded_at: datetime
+
+
+# --- Travail personnel -------------------------------------------------------
+Priority = Literal["low", "medium", "high"]
+
+
+class PersonalTaskIn(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    subject: str = Field(default="Général", min_length=1, max_length=60)
+    due: datetime
+    est_minutes: int = Field(default=60, ge=5, le=1440)
+    priority: Priority = "medium"
+
+
+class PersonalTaskUpdate(BaseModel):
+    title: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    subject: Optional[str] = Field(default=None, min_length=1, max_length=60)
+    due: Optional[datetime] = None
+    est_minutes: Optional[int] = Field(default=None, ge=5, le=1440)
+    priority: Optional[Priority] = None
+    done: Optional[bool] = None
+
+
+class FocusIn(BaseModel):
+    minutes: int = Field(ge=1, le=180)
+
+
+class PersonalTaskRead(BaseModel):
+    id: int
+    title: str
+    subject: str
+    due: datetime
+    est_minutes: int
+    priority: str
+    done: bool
+    done_at: Optional[datetime]
+    focus_minutes: int
+    created_at: datetime
