@@ -98,3 +98,14 @@ def test_classify_pamplemousse_titles():
     assert classify("Introduction à la statistique Inférentielle 1ASTA0", "Amphi") == ("Introduction à la statistique Inférentielle", "cm")
     assert classify("Sport SPORT -", None) == ("Sport", "sport")
     assert classify("Vacances scolaires - Holidays  -", None)[1] == "autre"
+
+
+def test_meeting_never_eats_lunch():
+    # trou de 1h15 le midi (cours jusqu'à 11h30 puis dès 12h45) : une réunion d'1h ne doit pas y être proposée
+    busy = [(h(8), h(11, 30)), (h(12, 45), h(18))]
+    slots = free_slots(busy, h(8), h(18), timedelta(hours=1), 8, 18)
+    assert slots == []
+    # idem pour le travail planifié : la session ne déborde pas sur les 45 min du repas
+    sessions = place_sessions(1, h(8), h(18), busy)
+    assert all(e <= h(12) or s >= h(12, 45) for s, e in sessions)
+    assert sum((e - s for s, e in sessions), timedelta()) <= timedelta(minutes=30)
