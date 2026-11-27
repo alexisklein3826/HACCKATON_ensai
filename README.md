@@ -1,9 +1,9 @@
-# 🧭 GroupPilot — le copilote des projets de groupe
+# Confluence — le copilote des projets de groupe
 
 > Hackathon ENSAI 2026 · 24 h · équipe de 3
 
 Les projets de groupe, c'est souvent : une personne qui fait tout, des deadlines ratées, et 40 messages pour caler une réunion.
-**GroupPilot** planifie, répartit équitablement et centralise.
+**Confluence** planifie, répartit équitablement et centralise.
 
 ## Fonctionnalités
 - **Rétroplanning automatique** : on saisit le type de rendu et la deadline → l'app découpe en étapes, répartit les tâches au membre le moins chargé, puis pose des sessions de travail dans les créneaux libres de chacun. Aperçu modifiable (menu déroulant par tâche, charge recalculée en direct) avant validation.

@@ -9,6 +9,7 @@ import { api, type Group, type Task, type TaskStatus } from "../api";
 import { Avatar, Button, Card, Modal, PageHeader, ProgressBar, Spinner } from "../components/ui";
 import { PROJECT_TYPES, STATUS, WEATHER } from "../lib/constants";
 import { daysUntil, fmtDay } from "../lib/dates";
+import { useTheme } from "../theme";
 
 const ORDER: TaskStatus[] = ["todo", "doing", "done"];
 
@@ -47,6 +48,7 @@ function TaskCard({ task, group, onChange }: {
 export default function ProjectPage() {
   const projectId = Number(useParams().projectId);
   const qc = useQueryClient();
+  const { theme } = useTheme();
   const navigate = useNavigate();
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -123,13 +125,13 @@ export default function ProjectPage() {
             <div className="mt-2 h-48">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={health.members.map((m) => ({ name: m.display_name.split(" ")[0], Assignées: m.hours_assigned, Faites: m.hours_done }))}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                  <XAxis dataKey="name" tickLine={false} axisLine={false} fontSize={12} />
-                  <YAxis tickLine={false} axisLine={false} fontSize={12} width={28} />
-                  <Tooltip cursor={{ fill: "#f1f5f9" }} />
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={theme.chart.grid} />
+                  <XAxis dataKey="name" tickLine={false} axisLine={false} fontSize={12} tick={{ fill: "rgb(var(--slate-500))" }} />
+                  <YAxis tickLine={false} axisLine={false} fontSize={12} width={28} tick={{ fill: "rgb(var(--slate-500))" }} />
+                  <Tooltip cursor={{ fill: "rgb(var(--slate-100))" }} contentStyle={{ background: "rgb(var(--surface))", border: "1px solid rgb(var(--slate-200))", borderRadius: 8, color: "rgb(var(--slate-800))" }} />
                   <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
-                  <Bar dataKey="Assignées" fill="#c7d2fe" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="Faites" fill="#4f46e5" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="Assignées" fill={theme.chart.light} radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="Faites" fill={theme.chart.strong} radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -153,7 +155,7 @@ export default function ProjectPage() {
             <div key={status} className="rounded-xl bg-slate-100/70 p-3">
               <p className="mb-3 flex items-center gap-2 px-1 text-sm font-semibold text-slate-700">
                 <span className={clsx("h-2 w-2 rounded-full", STATUS[status].dot)} /> {STATUS[status].label}
-                <span className="ml-auto rounded-full bg-white px-2 text-xs text-slate-500">{col.length}</span>
+                <span className="ml-auto rounded-full bg-surface px-2 text-xs text-slate-500">{col.length}</span>
               </p>
               <div className="space-y-2">
                 {col.map((task) => (

@@ -1,4 +1,4 @@
-# Contrat d'API — GroupPilot
+# Contrat d'API — Confluence
 Base : `/api` (Vite proxifie `/api` → `http://localhost:8000`). Doc interactive : http://localhost:8000/docs
 Auth : header `Authorization: Bearer <token>` partout sauf register/login.
 Dates : ISO 8601 **sans fuseau** = heure locale de Paris, ex. `2026-12-01T08:30:00`.

@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
-import { CalendarDays, Compass, LayoutDashboard, LogOut, Users } from "lucide-react";
+import { CalendarDays, LayoutDashboard, LogOut, Users } from "lucide-react";
 import { NavLink, Outlet } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
+import { Logo, ThemePicker } from "./Logo";
 import { Avatar } from "./ui";
 
 const NAV = [
@@ -25,13 +26,11 @@ export default function Layout() {
   return (
     <div className="min-h-screen md:flex">
       {/* Barre latérale (desktop) */}
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-slate-200 bg-white px-3 py-5 md:flex">
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-slate-200 bg-surface px-3 py-5 md:flex">
         <div className="mb-6 flex items-center gap-2 px-3">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-white shadow-sm">
-            <Compass className="h-5 w-5" />
-          </span>
+          <Logo className="h-9 w-9" />
           <div>
-            <p className="font-bold leading-tight text-slate-900">GroupPilot</p>
+            <p className="font-head text-[17px] font-bold leading-tight text-slate-900">Confluence</p>
             <p className="text-[11px] leading-tight text-slate-500">Copilote des projets de groupe</p>
           </div>
         </div>
@@ -55,7 +54,8 @@ export default function Layout() {
             </div>
           </div>
         )}
-        <div className="mt-auto flex items-center gap-3 rounded-lg border border-slate-200 p-2.5">
+        <ThemePicker className="mt-auto mb-2" />
+        <div className="flex items-center gap-3 rounded-lg border border-slate-200 p-2.5">
           {user && <Avatar user={user} />}
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold text-slate-800">{user?.display_name}</p>
@@ -68,12 +68,15 @@ export default function Layout() {
       </aside>
 
       {/* Barre du haut (mobile) */}
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur md:hidden">
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-surface/90 backdrop-blur md:hidden">
         <div className="flex items-center justify-between px-4 py-3">
-          <div className="flex items-center gap-2 font-bold text-slate-900">
-            <Compass className="h-5 w-5 text-brand-600" /> GroupPilot
+          <div className="flex items-center gap-2 font-head font-bold text-slate-900">
+            <Logo className="h-7 w-7" /> Confluence
           </div>
-          <button onClick={logout} className="text-slate-500" title="Se déconnecter"><LogOut className="h-5 w-5" /></button>
+          <div className="flex items-center gap-1">
+            <ThemePicker up={false} className="[&>button>span]:hidden" />
+            <button onClick={logout} className="p-2 text-slate-500" title="Se déconnecter"><LogOut className="h-5 w-5" /></button>
+          </div>
         </div>
         <nav className="flex gap-1 overflow-x-auto px-2 pb-2">
           {NAV.map(({ to, label, icon: Icon, end }) => (

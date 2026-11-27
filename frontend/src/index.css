@@ -2,15 +2,29 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Valeurs par défaut = DA « Nuit fluviale » (écrasées au démarrage par src/theme.tsx) */
+:root {
+  --slate-50: 11 18 32; --slate-100: 19 29 48; --slate-200: 30 41 59; --slate-300: 43 58 82; --slate-400: 100 116 139;
+  --slate-500: 148 163 184; --slate-600: 169 182 200; --slate-700: 203 213 225; --slate-800: 226 232 240; --slate-900: 241 245 249;
+  --brand-50: 14 58 82; --brand-100: 16 74 102; --brand-200: 21 94 117; --brand-300: 14 116 144; --brand-400: 6 182 212;
+  --brand-500: 34 211 238; --brand-600: 34 211 238; --brand-700: 103 232 249; --brand-800: 165 243 252; --brand-900: 207 250 254;
+  --surface: 15 26 44; --onbrand: 8 47 73;
+  --font-head: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, sans-serif;
+  color-scheme: dark;
+}
+
 @layer base {
   body {
-    @apply bg-slate-50 text-slate-800 antialiased;
+    @apply bg-slate-50 font-sans text-slate-800 antialiased;
+    transition: background-color 0.25s ease, color 0.25s ease;
   }
+  h1, h2, h3 { font-family: var(--font-head); }
 }
 
 @layer components {
   .input {
-    @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm outline-none transition
+    @apply w-full rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm text-slate-800 shadow-sm outline-none transition
       placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20;
   }
   .label {
@@ -18,23 +32,44 @@
   }
 }
 
-/* FullCalendar — harmonisation avec le thème */
+/* Mode sombre : teintes d'état lisibles sur fond nuit */
+[data-mode="dark"] .bg-amber-50 { background-color: rgb(245 158 11 / 0.12); }
+[data-mode="dark"] .bg-rose-50, [data-mode="dark"] .hover\:bg-rose-50:hover { background-color: rgb(244 63 94 / 0.14); }
+[data-mode="dark"] .bg-emerald-50 { background-color: rgb(16 185 129 / 0.12); }
+[data-mode="dark"] .bg-blue-50 { background-color: rgb(59 130 246 / 0.14); }
+[data-mode="dark"] .bg-pink-50 { background-color: rgb(236 72 153 / 0.14); }
+[data-mode="dark"] .text-amber-700, [data-mode="dark"] .text-amber-800, [data-mode="dark"] .text-amber-600 { color: #fcd34d; }
+[data-mode="dark"] .text-rose-500, [data-mode="dark"] .text-rose-600, [data-mode="dark"] .text-rose-700 { color: #fda4af; }
+[data-mode="dark"] .text-emerald-600, [data-mode="dark"] .text-emerald-700 { color: #6ee7b7; }
+[data-mode="dark"] .text-blue-600 { color: #93c5fd; }
+[data-mode="dark"] .text-pink-600 { color: #f9a8d4; }
+[data-mode="dark"] .border-rose-200 { border-color: rgb(244 63 94 / 0.4); }
+[data-mode="dark"] .ring-emerald-200, [data-mode="dark"] .ring-amber-200, [data-mode="dark"] .ring-rose-200 { --tw-ring-color: rgb(255 255 255 / 0.12); }
+[data-mode="dark"] .shadow-card { box-shadow: 0 1px 2px rgb(0 0 0 / 0.3); }
+
+/* FullCalendar — suit la DA */
 .fc {
-  --fc-border-color: #e2e8f0;
-  --fc-today-bg-color: #eef2ff;
+  --fc-border-color: rgb(var(--slate-200));
+  --fc-page-bg-color: rgb(var(--surface));
+  --fc-neutral-bg-color: rgb(var(--slate-100));
+  --fc-today-bg-color: rgb(var(--brand-50) / 0.5);
   --fc-now-indicator-color: #ef4444;
-  --fc-button-bg-color: #ffffff;
-  --fc-button-text-color: #334155;
-  --fc-button-border-color: #cbd5e1;
-  --fc-button-hover-bg-color: #f1f5f9;
-  --fc-button-hover-border-color: #cbd5e1;
-  --fc-button-active-bg-color: #4f46e5;
-  --fc-button-active-border-color: #4f46e5;
+  --fc-button-bg-color: rgb(var(--surface));
+  --fc-button-text-color: rgb(var(--slate-700));
+  --fc-button-border-color: rgb(var(--slate-300));
+  --fc-button-hover-bg-color: rgb(var(--slate-100));
+  --fc-button-hover-border-color: rgb(var(--slate-300));
+  --fc-button-active-bg-color: rgb(var(--brand-600));
+  --fc-button-active-border-color: rgb(var(--brand-600));
+  --fc-highlight-color: rgb(var(--brand-500) / 0.15);
   font-size: 0.85rem;
+  color: rgb(var(--slate-800));
 }
 .fc .fc-button { border-radius: 0.5rem; font-weight: 500; text-transform: capitalize; box-shadow: none !important; }
-.fc .fc-button-primary:not(:disabled).fc-button-active { color: #fff; }
-.fc .fc-toolbar-title { font-size: 1.15rem; font-weight: 600; text-transform: capitalize; }
+.fc .fc-button-primary:not(:disabled).fc-button-active { color: rgb(var(--onbrand)); }
+.fc .fc-toolbar-title { font-family: var(--font-head); font-size: 1.15rem; font-weight: 600; text-transform: capitalize; }
 .fc .fc-event { border-radius: 6px; border-width: 0; border-left-width: 3px; padding: 1px 3px; cursor: pointer; }
-.fc .fc-col-header-cell-cushion { text-transform: capitalize; font-weight: 600; color: #475569; }
+.fc .fc-col-header-cell-cushion, .fc .fc-daygrid-day-number { text-transform: capitalize; font-weight: 600; color: rgb(var(--slate-600)); }
+.fc .fc-timegrid-slot-label-cushion { color: rgb(var(--slate-500)); }
 .fc .fc-timegrid-slot { height: 2.2em; }
+[data-mode="dark"] .fc .fc-event { filter: saturate(0.9) brightness(0.95); }

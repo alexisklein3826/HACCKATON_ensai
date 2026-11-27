@@ -1,19 +1,22 @@
-import { CalendarClock, Compass, FolderOpen, Scale } from "lucide-react";
+import { CalendarClock, CalendarSearch, FolderOpen, Scale } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "../auth";
+import { Logo, ThemePicker } from "../components/Logo";
 import { Button } from "../components/ui";
+import { useTheme } from "../theme";
 
 const FEATURES = [
   { icon: CalendarClock, title: "Rétroplanning automatique", text: "Entrez la date de rendu : les étapes sont créées et réparties équitablement." },
-  { icon: Compass, title: "Créneaux communs", text: "Trouvez en un clic quand tout le groupe est libre." },
+  { icon: CalendarSearch, title: "Créneaux communs", text: "Trouvez en un clic quand tout le groupe est libre." },
   { icon: FolderOpen, title: "Fichiers partagés", text: "Cours, données et brouillons rangés par matière." },
   { icon: Scale, title: "Équité & météo du projet", text: "Qui fait quoi, et êtes-vous dans les temps ?" },
 ];
 
 export default function Login() {
   const { login, register } = useAuth();
+  const { theme } = useTheme();
   const navigate = useNavigate();
   const [mode, setMode] = useState<"login" | "register">("login");
   const [username, setUsername] = useState("");
@@ -44,31 +47,34 @@ export default function Login() {
 
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
-      <div className="relative hidden overflow-hidden bg-gradient-to-br from-brand-700 via-brand-600 to-violet-600 p-12 text-white lg:flex lg:flex-col">
-        <div className="flex items-center gap-2 text-lg font-bold">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15"><Compass className="h-6 w-6" /></span>
-          GroupPilot
+      <div className="relative hidden overflow-hidden p-12 text-white lg:flex lg:flex-col" style={{ background: theme.hero }}>
+        <div className="flex items-center gap-3 font-head text-xl font-bold">
+          <Logo className="h-11 w-11 drop-shadow-lg" /> Confluence
         </div>
-        <div className="my-auto max-w-md">
-          <h1 className="text-4xl font-bold leading-tight">Les projets de groupe, enfin sans stress.</h1>
-          <p className="mt-4 text-brand-100">Planning automatique, répartition équitable, réunions calées en un clic.</p>
+        <div className="relative z-10 my-auto max-w-md">
+          <h1 className="text-4xl font-bold leading-tight">Là où vos projets de groupe se rejoignent.</h1>
+          <p className="mt-4 text-white/75">Planning automatique, répartition équitable, réunions calées en un clic.</p>
           <div className="mt-10 space-y-5">
             {FEATURES.map(({ icon: Icon, title, text }) => (
               <div key={title} className="flex gap-4">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/15"><Icon className="h-5 w-5" /></span>
-                <div><p className="font-semibold">{title}</p><p className="text-sm text-brand-100">{text}</p></div>
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/15 ring-1 ring-white/20"><Icon className="h-5 w-5" /></span>
+                <div><p className="font-semibold">{title}</p><p className="text-sm text-white/70">{text}</p></div>
               </div>
             ))}
           </div>
         </div>
-        <p className="text-xs text-brand-200">Hackathon ENSAI 2026</p>
-        <div className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-white/10 blur-3xl" />
+        <p className="text-xs text-white/60">Hackathon ENSAI 2026</p>
+        {/* filigrane : les flux du logo */}
+        <svg className="pointer-events-none absolute -bottom-24 -right-28 h-[30rem] w-[30rem] opacity-[0.12]" viewBox="0 0 48 48" fill="none" stroke="#fff" strokeLinecap="round">
+          <path d="M36 12.5A14.5 14.5 0 1 0 36 35.5" strokeWidth="2.2" /><path d="M32.5 17.5A8.8 8.8 0 1 0 32.5 30.5" strokeWidth="2" /><path d="M29 21.8A3.6 3.6 0 1 0 29 26.2" strokeWidth="1.8" />
+        </svg>
       </div>
 
-      <div className="flex items-center justify-center p-6">
+      <div className="relative flex items-center justify-center p-6">
+        <ThemePicker up={false} className="absolute right-4 top-4 w-auto" />
         <div className="w-full max-w-sm">
-          <div className="mb-8 flex items-center gap-2 text-lg font-bold text-slate-900 lg:hidden">
-            <Compass className="h-6 w-6 text-brand-600" /> GroupPilot
+          <div className="mb-8 flex items-center gap-2 font-head text-lg font-bold text-slate-900 lg:hidden">
+            <Logo className="h-8 w-8" /> Confluence
           </div>
           <h2 className="text-2xl font-bold text-slate-900">{mode === "login" ? "Bon retour 👋" : "Créer un compte"}</h2>
           <p className="mt-1 text-sm text-slate-500">

@@ -67,7 +67,7 @@ export default function PlannerTab({ group }: { group: Group }) {
       <Card className="mx-auto max-w-2xl p-6">
         <h3 className="flex items-center gap-2 text-lg font-semibold text-slate-900"><Sparkles className="h-5 w-5 text-brand-600" /> Nouveau rétroplanning</h3>
         <p className="mt-1 text-sm text-slate-500">
-          GroupPilot découpe le projet en étapes, les répartit entre les {group.members.length} membres selon leur charge,
+          Confluence découpe le projet en étapes, les répartit entre les {group.members.length} membres selon leur charge,
           puis pose des sessions de travail dans leurs créneaux libres.
         </p>
         <form className="mt-6 space-y-5" onSubmit={(e) => { e.preventDefault(); preview.mutate(); }}>
@@ -129,7 +129,7 @@ export default function PlannerTab({ group }: { group: Group }) {
           <Card key={phase + pi} className="overflow-hidden">
             <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-4 py-2.5">
               <p className="text-sm font-semibold text-slate-700">
-                <span className="mr-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-brand-600 text-[11px] text-white">{pi + 1}</span>
+                <span className="mr-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-brand-600 text-[11px] text-onbrand">{pi + 1}</span>
                 {phase}
               </p>
               <p className="text-xs text-slate-500">{fmtDay(items[0].t.start)} → {fmtDay(items[0].t.due)}</p>

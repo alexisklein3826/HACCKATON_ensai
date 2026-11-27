@@ -5,8 +5,8 @@ import type { User } from "../api";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 const VARIANTS: Record<Variant, string> = {
-  primary: "bg-brand-600 text-white hover:bg-brand-700 shadow-sm",
-  secondary: "bg-white text-slate-700 ring-1 ring-inset ring-slate-300 hover:bg-slate-50 shadow-sm",
+  primary: "bg-brand-600 text-onbrand hover:bg-brand-700 shadow-sm",
+  secondary: "bg-surface text-slate-700 ring-1 ring-inset ring-slate-300 hover:bg-slate-50 shadow-sm",
   ghost: "text-slate-600 hover:bg-slate-100",
   danger: "bg-rose-600 text-white hover:bg-rose-700 shadow-sm",
 };
@@ -31,7 +31,7 @@ export function Button({
 }
 
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={clsx("rounded-xl border border-slate-200 bg-white shadow-card", className)}>{children}</div>;
+  return <div className={clsx("rounded-xl border border-slate-200 bg-surface shadow-card", className)}>{children}</div>;
 }
 
 export function PageHeader({ title, subtitle, actions }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode }) {
@@ -51,7 +51,7 @@ export function Avatar({ user, size = 8 }: { user: Pick<User, "display_name" | "
   const dims = { 6: "h-6 w-6 text-[10px]", 8: "h-8 w-8 text-xs", 10: "h-10 w-10 text-sm" }[size];
   return (
     <span title={user.display_name} style={{ backgroundColor: user.color }}
-      className={clsx("inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white ring-2 ring-white", dims)}>
+      className={clsx("inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white ring-2 ring-surface", dims)}>
       {initials}
     </span>
   );
@@ -62,7 +62,7 @@ export function AvatarStack({ users, max = 5 }: { users: User[]; max?: number })
     <div className="flex -space-x-2">
       {users.slice(0, max).map((u) => <Avatar key={u.id} user={u} size={8} />)}
       {users.length > max && (
-        <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-slate-200 text-xs font-semibold text-slate-600 ring-2 ring-white">
+        <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-slate-200 text-xs font-semibold text-slate-600 ring-2 ring-surface">
           +{users.length - max}
         </span>
       )}
@@ -117,8 +117,8 @@ export function Modal({ open, onClose, title, children, footer }: {
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-4 backdrop-blur-sm sm:items-center" onMouseDown={onClose}>
-      <div className="w-full max-w-md rounded-2xl bg-white shadow-xl" onMouseDown={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 backdrop-blur-sm sm:items-center" onMouseDown={onClose}>
+      <div className="w-full max-w-md rounded-2xl bg-surface shadow-xl" onMouseDown={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
           <h2 className="text-base font-semibold text-slate-900">{title}</h2>
           <button onClick={onClose} className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Fermer">

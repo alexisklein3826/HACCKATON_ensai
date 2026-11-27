@@ -44,7 +44,7 @@ export default function ProjectsTab({ group, onPlan }: { group: Group; onPlan: (
   if (!projects?.length) {
     return (
       <EmptyState icon={<Sparkles className="h-10 w-10" />} title="Aucun projet planifié">
-        <p>Indiquez la date de rendu : GroupPilot découpe le travail et le répartit équitablement.</p>
+        <p>Indiquez la date de rendu : Confluence découpe le travail et le répartit équitablement.</p>
         <Button className="mt-4" onClick={onPlan}><Sparkles className="h-4 w-4" /> Créer un rétroplanning</Button>
       </EmptyState>
     );

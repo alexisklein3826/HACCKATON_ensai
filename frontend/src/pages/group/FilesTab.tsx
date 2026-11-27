@@ -61,11 +61,11 @@ export default function FilesTab({ group }: { group: Group }) {
       </Card>
 
       <div className="flex flex-wrap items-center gap-2">
-        <button onClick={() => setFilter(null)} className={clsx("rounded-full px-3 py-1 text-xs font-medium", !filter ? "bg-slate-800 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200")}>
+        <button onClick={() => setFilter(null)} className={clsx("rounded-full px-3 py-1 text-xs font-medium", !filter ? "bg-slate-800 text-slate-50" : "bg-surface text-slate-600 ring-1 ring-slate-200")}>
           Tout ({all.length})
         </button>
         {subjects.map((s) => (
-          <button key={s} onClick={() => setFilter(s)} className={clsx("rounded-full px-3 py-1 text-xs font-medium", filter === s ? "bg-brand-600 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200")}>
+          <button key={s} onClick={() => setFilter(s)} className={clsx("rounded-full px-3 py-1 text-xs font-medium", filter === s ? "bg-brand-600 text-onbrand" : "bg-surface text-slate-600 ring-1 ring-slate-200")}>
             {s} ({all.filter((f) => f.subject === s).length})
           </button>
         ))}

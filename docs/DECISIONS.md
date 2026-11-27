@@ -11,3 +11,5 @@ Format : `- AAAA-MM-JJ HH:MM [pseudo] décision — raison`
 - 2026-11-27 [alexisklein3826] Frontend complet (login, dashboard, agenda+ics, groupes, rétroplanning, créneaux, fichiers, projet météo/kanban) codé par un seul compte — le 2e compte sert au polish/bonus
 - 2026-11-27 [alexisklein3826] Horaires des sessions/phases arrondis au quart d'heure — lisibilité de l'agenda
 - 2026-11-27 [alexisklein3826] Node 22 portable (MSI bloqué) dans %LOCALAPPDATA%\Programs\node, ajouté au PATH ; lancement via start.ps1
+- 2026-11-27 [alexisklein3826] Renommage GroupPilot → Confluence ; logo « delta » (C de 3 arcs concentriques dans un carré arrondi) — DA fleuve, sérieuse
+- 2026-11-27 [alexisklein3826] 5 DA sélectionnables (Nuit fluviale par défaut, Lagune, Estuaire, Forêt & rivière, Glacier) via src/theme.tsx + variables CSS, choix mémorisé dans le navigateur — jamais de couleur codée en dur

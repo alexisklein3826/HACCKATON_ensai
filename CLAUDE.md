@@ -1,6 +1,7 @@
 # CLAUDE.md — Hackathon ENSAI (24h, équipe de 3)
 
-## Projet : GroupPilot — le copilote des projets de groupe
+## Projet : Confluence (ex-GroupPilot) — le copilote des projets de groupe
+- DA : 5 thèmes dans `frontend/src/theme.tsx` (défaut « Nuit fluviale »), couleurs via variables CSS → classes Tailwind `slate-*`, `brand-*`, `surface`, `onbrand` (ne pas coder de couleurs en dur).
 - Agenda perso (+ import .ics), groupes (code d'invitation), fichiers partagés par matière,
   **rétroplanning auto** équitable, **créneaux communs** + « Créer la réunion », météo/équité du projet.
 - Plan complet : voir `docs/DECISIONS.md` ; contrat d'API : `docs/API.md` (source de vérité front/back).

@@ -77,7 +77,7 @@ export default function SlotsTab({ group }: { group: Group }) {
             <div className="flex flex-wrap gap-1.5">
               {DURATIONS.map((d) => (
                 <button type="button" key={d} onClick={() => setDuration(d)}
-                  className={`rounded-lg px-2.5 py-1.5 text-xs font-medium ring-1 ring-inset transition ${duration === d ? "bg-brand-600 text-white ring-brand-600" : "bg-white text-slate-600 ring-slate-300 hover:bg-slate-50"}`}>
+                  className={`rounded-lg px-2.5 py-1.5 text-xs font-medium ring-1 ring-inset transition ${duration === d ? "bg-brand-600 text-onbrand ring-brand-600" : "bg-surface text-slate-600 ring-slate-300 hover:bg-slate-50"}`}>
                   {fmtDuration(d)}
                 </button>
               ))}

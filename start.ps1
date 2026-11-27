@@ -1,4 +1,4 @@
-# Lance GroupPilot (backend + frontend) sous Windows.
+# Lance Confluence (backend + frontend) sous Windows.
 # Usage : clic droit > "Exécuter avec PowerShell", ou  .\start.ps1  [-Seed]
 param([switch]$Seed)
 $ErrorActionPreference = "Stop"

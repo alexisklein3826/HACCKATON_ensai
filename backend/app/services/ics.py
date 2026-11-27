@@ -45,7 +45,7 @@ def parse_ics(data: bytes) -> list[dict]:
 def build_ics(events: list[dict], name: str = "Emploi du temps") -> bytes:
     """events: dicts {uid, title, start, end, location?} (datetimes naïfs = heure de Paris)."""
     cal = Calendar()
-    cal.add("prodid", "-//GroupPilot//FR")
+    cal.add("prodid", "-//Confluence//FR")
     cal.add("version", "2.0")
     cal.add("x-wr-calname", name)
     for e in events:
