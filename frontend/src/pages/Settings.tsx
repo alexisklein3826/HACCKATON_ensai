@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
-import { Check, ClipboardList, KeyRound, Languages, LogOut, Palette, UserRound } from "lucide-react";
+import { Bell, Check, ClipboardList, KeyRound, Languages, LogOut, Palette, UserRound } from "lucide-react";
+import NotificationSettings from "../components/NotificationSettings";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { api, surveyApi } from "../api";
@@ -83,6 +84,10 @@ export default function Settings() {
               </button>
             ))}
           </div>
+        </Section>
+
+        <Section icon={<Bell className="h-4 w-4" />} title={t("notif_settings")} sub={t("notif_settings_sub")}>
+          <NotificationSettings />
         </Section>
 
         <Section icon={<KeyRound className="h-4 w-4" />} title={t("security")} sub={t("change_password")}>

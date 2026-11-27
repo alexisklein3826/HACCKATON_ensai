@@ -148,3 +148,54 @@ class ProjectAnswer(SQLModel, table=True):
     work_mode: str = "binome"  # seul | binome | ensemble
     note: str = ""  # contraintes / remarques libres
     updated_at: datetime = Field(default_factory=datetime.now)
+
+
+# ---------- Discussion de projet ----------
+class Channel(SQLModel, table=True):
+    """Salon de discussion d'un projet (« Général » par défaut + sous-salons créés par les membres)."""
+    __tablename__ = "channels"
+    id: Optional[int] = Field(default=None, primary_key=True)
+    project_id: int = Field(foreign_key="projects.id", index=True)
+    name: str
+    is_default: bool = False
+    created_by: Optional[int] = Field(default=None, foreign_key="users.id")
+    created_at: datetime = Field(default_factory=datetime.now)
+
+
+class Message(SQLModel, table=True):
+    __tablename__ = "messages"
+    id: Optional[int] = Field(default=None, primary_key=True)
+    channel_id: int = Field(foreign_key="channels.id", index=True)
+    author_id: int = Field(foreign_key="users.id")
+    body: str
+    reply_to_id: Optional[int] = Field(default=None, foreign_key="messages.id")
+    created_at: datetime = Field(default_factory=datetime.now, index=True)
+    edited_at: Optional[datetime] = None
+    deleted: bool = False
+    pinned: bool = False
+    pinned_by: Optional[int] = Field(default=None, foreign_key="users.id")
+    pinned_at: Optional[datetime] = None
+
+
+class ChannelRead(SQLModel, table=True):
+    """Dernier message lu par un membre dans un salon (pour les non-lus)."""
+    __tablename__ = "channel_reads"
+    user_id: int = Field(foreign_key="users.id", primary_key=True)
+    channel_id: int = Field(foreign_key="channels.id", primary_key=True)
+    last_read_id: int = 0
+    muted: bool = False
+
+
+class Notification(SQLModel, table=True):
+    """Notification personnelle : mention, réponse, message épinglé, nouveau salon."""
+    __tablename__ = "notifications"
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    kind: str  # mention | reply | pin | channel
+    actor_id: Optional[int] = Field(default=None, foreign_key="users.id")
+    project_id: Optional[int] = Field(default=None, foreign_key="projects.id")
+    channel_id: Optional[int] = Field(default=None, foreign_key="channels.id")
+    message_id: Optional[int] = Field(default=None, foreign_key="messages.id")
+    excerpt: str = ""
+    created_at: datetime = Field(default_factory=datetime.now, index=True)
+    read: bool = False

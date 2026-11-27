@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.db import init_db
-from app.routers import auth, events, files, groups, personal, profiles, projects
+from app.routers import auth, chat, events, files, groups, personal, profiles, projects
 
 
 @asynccontextmanager
@@ -22,7 +22,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-for r in (auth.router, events.router, groups.router, projects.router, files.router, personal.router, profiles.router):
+for r in (auth.router, events.router, groups.router, projects.router, files.router, personal.router, profiles.router,
+          chat.router):
     app.include_router(r, prefix="/api")
 
 

@@ -224,3 +224,45 @@ export const surveyApi = {
   activate: (projectId: number) => request<Project>(`/projects/${projectId}/activate`, { method: "POST" }),
   schedulePersonal: (taskId: number) => request<CalEvent[]>(`/personal-tasks/${taskId}/schedule`, { method: "POST" }),
 };
+
+// ---------- Discussion de projet & notifications ----------
+export type Channel = {
+  id: number; project_id: number; name: string; is_default: boolean; created_by: number | null;
+  unread: number; mentions: number; muted: boolean; last_message_at: string | null;
+};
+export type ChatMessage = {
+  id: number; channel_id: number; author: User; body: string; created_at: string; edited_at: string | null;
+  deleted: boolean; pinned: boolean; pinned_by: string | null;
+  reply_to: { id: number; author: string; excerpt: string } | null; mentions_me: boolean;
+};
+export type NotificationKind = "mention" | "reply" | "pin" | "channel";
+export type AppNotification = {
+  id: number; kind: NotificationKind; actor: User | null; project_id: number | null; project_title: string | null;
+  channel_id: number | null; channel_name: string | null; message_id: number | null; excerpt: string;
+  created_at: string; read: boolean;
+};
+export type NotificationsSummary = {
+  items: AppNotification[]; unread_notifications: number; unread_messages: number;
+  projects: { project_id: number; project_title: string; unread: number; mentions: number }[];
+};
+
+export const chatApi = {
+  channels: (projectId: number) => request<Channel[]>(`/projects/${projectId}/channels`),
+  createChannel: (projectId: number, name: string) => request<Channel>(`/projects/${projectId}/channels`, { body: { name } }),
+  deleteChannel: (id: number) => request<void>(`/channels/${id}`, { method: "DELETE" }),
+  mute: (id: number, muted: boolean) => request<Channel>(`/channels/${id}/mute`, { body: { muted } }),
+  messages: (channelId: number, afterId = 0) => request<ChatMessage[]>(`/channels/${channelId}/messages${qs({ after_id: String(afterId) })}`),
+  pins: (channelId: number) => request<ChatMessage[]>(`/channels/${channelId}/pins`),
+  send: (channelId: number, body: string, replyToId?: number | null) =>
+    request<ChatMessage>(`/channels/${channelId}/messages`, { body: { body, reply_to_id: replyToId ?? null } }),
+  edit: (id: number, body: string) => request<ChatMessage>(`/messages/${id}`, { method: "PATCH", body: { body } }),
+  remove: (id: number) => request<void>(`/messages/${id}`, { method: "DELETE" }),
+  pin: (id: number) => request<ChatMessage>(`/messages/${id}/pin`, { method: "POST" }),
+  unpin: (id: number) => request<ChatMessage>(`/messages/${id}/pin`, { method: "DELETE" }),
+  read: (channelId: number, messageId: number) => request<void>(`/channels/${channelId}/read`, { body: { message_id: messageId } }),
+};
+
+export const notifApi = {
+  summary: () => request<NotificationsSummary>("/notifications"),
+  read: (ids?: number[]) => request<void>("/notifications/read", { body: { ids: ids ?? null } }),
+};

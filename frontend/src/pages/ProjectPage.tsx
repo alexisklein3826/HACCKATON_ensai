@@ -7,6 +7,7 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import { toast } from "sonner";
 import { api, type Alert, type Group, type Task, type TaskStatus } from "../api";
 import ProjectSurveyPanel from "../components/ProjectSurveyPanel";
+import ProjectChat from "../components/ProjectChat";
 import ScheduleGauge from "../components/ScheduleGauge";
 import { useAuth } from "../auth";
 import { Avatar, Button, Card, Modal, PageHeader, ProgressBar, Spinner } from "../components/ui";
@@ -170,6 +171,8 @@ export default function ProjectPage() {
           );
         })}
       </div>
+
+      <ProjectChat projectId={project.id} members={group.members} />
 
       <Modal open={confirmDelete} onClose={() => setConfirmDelete(false)} title={t("delete_project_q")}
         footer={<>

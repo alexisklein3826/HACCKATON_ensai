@@ -7,6 +7,7 @@ import { api, surveyApi } from "../api";
 import { useAuth } from "../auth";
 import { useI18n } from "../i18n";
 import { Logo } from "./Logo";
+import { NotificationBell, NotificationsProvider } from "./Notifications";
 import ProfileSurvey from "./ProfileSurvey";
 import { Avatar } from "./ui";
 
@@ -32,6 +33,7 @@ export default function Layout() {
   ];
 
   return (
+    <NotificationsProvider>
     <div className="min-h-screen md:flex">
       {/* Barre latérale (desktop) */}
       <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-slate-200 bg-surface px-3 py-5 md:flex">
@@ -41,6 +43,7 @@ export default function Layout() {
             <p className="font-head text-[17px] font-bold leading-tight text-slate-900">Confluence</p>
             <p className="text-[11px] leading-tight text-slate-500">{t("app_tagline")}</p>
           </div>
+          <div className="ml-auto"><NotificationBell align="left" /></div>
         </div>
         <nav className="space-y-1">
           {NAV.map(({ to, label, icon: Icon, end }) => (
@@ -82,9 +85,12 @@ export default function Layout() {
           <div className="flex items-center gap-2 font-head font-bold text-slate-900">
             <Logo className="h-7 w-7" /> Confluence
           </div>
-          <Link to="/parametres" className="flex items-center gap-2 rounded-lg p-1 text-slate-500" title={t("nav_settings")}>
-            {user && <Avatar user={user} size={6} />} <Settings className="h-5 w-5" />
-          </Link>
+          <div className="flex items-center gap-1">
+            <NotificationBell />
+            <Link to="/parametres" className="flex items-center gap-2 rounded-lg p-1 text-slate-500" title={t("nav_settings")}>
+              {user && <Avatar user={user} size={6} />} <Settings className="h-5 w-5" />
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -108,5 +114,6 @@ export default function Layout() {
       <ProfileSurvey open={!!profile && !profile.exists && !dismissed} onClose={() => setDismissed(true)}
         onLater={() => { try { localStorage.setItem(laterKey, "1"); } catch { /* privé */ } setDismissed(true); }} />
     </div>
+    </NotificationsProvider>
   );
 }

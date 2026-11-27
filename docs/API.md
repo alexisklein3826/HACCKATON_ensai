@@ -118,3 +118,29 @@ TaskDraft { title, phase?, skill?, est_hours, assignee_id?, start?, due?, order?
 | POST | `/personal-tasks/{id}/schedule` | — | sessions posées dans l'agenda (sommeil / préférences respectés) |
 
 Les créneaux communs (`/groups/{id}/slots`) respectent les heures d'éveil de tous et renvoient `ideal: true` quand le créneau tombe dans les préférences de tous.
+
+## Discussion de projet & notifications
+Accès : membres du groupe du projet. Salon « Général » créé automatiquement. Mentions : `@username`, `@pseudo` (sans espaces) ou `@tous`.
+```ts
+Channel      { id, project_id, name, is_default, created_by|null, unread, mentions, muted, last_message_at|null }
+Message      { id, channel_id, author: User, body, created_at, edited_at|null, deleted, pinned, pinned_by|null,
+               reply_to: {id, author, excerpt}|null, mentions_me }
+Notification { id, kind: "mention"|"reply"|"pin"|"channel", actor: User|null, project_id, project_title, channel_id,
+               channel_name, message_id|null, excerpt, created_at, read }
+```
+| Méthode | Route | Corps | Réponse |
+|---|---|---|---|
+| GET | `/projects/{id}/channels` | — | `Channel[]` (Général en premier) |
+| POST | `/projects/{id}/channels` | `{name}` | 201 `Channel` (409 si nom pris) — notifie les autres membres |
+| DELETE | `/channels/{id}` | — | 204 (créateur du salon ou du projet ; pas Général) |
+| POST | `/channels/{id}/mute` | `{muted}` | `Channel` — les non-lus du salon ne comptent plus |
+| GET | `/channels/{id}/messages?after_id=&before_id=&limit=100` | — | `Message[]` chronologiques |
+| POST | `/channels/{id}/messages` | `{body, reply_to_id?}` | 201 `Message` — notifie mentions / réponse |
+| PATCH / DELETE | `/messages/{id}` | `{body}` / — | `Message` / 204 (auteur seulement) |
+| POST / DELETE | `/messages/{id}/pin` | — | `Message` (épingler notifie l'auteur) |
+| GET | `/channels/{id}/pins` | — | `Message[]` épinglés |
+| POST | `/channels/{id}/read` | `{message_id}` | 204 — lu jusqu'à ce message (+ notifications du salon lues) |
+| GET | `/notifications` | — | `{items: Notification[], unread_notifications, unread_messages, projects: [{project_id, project_title, unread, mentions}]}` |
+| POST | `/notifications/read` | `{ids?}` | 204 (sans ids = tout) |
+
+Front : interrogation toutes les 3 s (salon ouvert) / 8 s (notifications) ; toasts, notifications système (option, onglet en arrière-plan), son, pastille sur l'onglet et l'icône de l'appli.

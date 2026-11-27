@@ -131,6 +131,8 @@ def delete_project(project_id: int, session: SessionDep, user: CurrentUser):
         session.delete(t)
     for a in session.exec(select(ProjectAnswer).where(ProjectAnswer.project_id == p.id)).all():
         session.delete(a)  # réponses au questionnaire du projet
+    from app.routers.chat import purge_project_chat  # discussion du projet (salons, messages, notifications)
+    purge_project_chat(session, p.id)
     session.delete(p)
     session.commit()
 

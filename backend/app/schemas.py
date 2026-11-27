@@ -429,3 +429,89 @@ class PendingSurvey(BaseModel):
     group_id: int
     group_name: str
     status: str
+
+
+# ---------- Discussion & notifications ----------
+class ChannelIn(BaseModel):
+    name: str = Field(min_length=1, max_length=40)
+
+
+class ChannelOut(BaseModel):
+    id: int
+    project_id: int
+    name: str
+    is_default: bool
+    created_by: Optional[int]
+    unread: int = 0
+    mentions: int = 0
+    muted: bool = False
+    last_message_at: Optional[datetime] = None
+
+
+class MessageIn(BaseModel):
+    body: str = Field(min_length=1, max_length=4000)
+    reply_to_id: Optional[int] = None
+
+
+class MessageEdit(BaseModel):
+    body: str = Field(min_length=1, max_length=4000)
+
+
+class ReplyPreview(BaseModel):
+    id: int
+    author: str
+    excerpt: str
+
+
+class MessageOut(BaseModel):
+    id: int
+    channel_id: int
+    author: UserRead
+    body: str
+    created_at: datetime
+    edited_at: Optional[datetime]
+    deleted: bool
+    pinned: bool
+    pinned_by: Optional[str] = None
+    reply_to: Optional[ReplyPreview] = None
+    mentions_me: bool = False
+
+
+class ReadIn(BaseModel):
+    message_id: int
+
+
+class MuteIn(BaseModel):
+    muted: bool
+
+
+class NotificationOut(BaseModel):
+    id: int
+    kind: str
+    actor: Optional[UserRead]
+    project_id: Optional[int]
+    project_title: Optional[str]
+    channel_id: Optional[int]
+    channel_name: Optional[str]
+    message_id: Optional[int]
+    excerpt: str
+    created_at: datetime
+    read: bool
+
+
+class UnreadProject(BaseModel):
+    project_id: int
+    project_title: str
+    unread: int
+    mentions: int
+
+
+class NotificationsOut(BaseModel):
+    items: list[NotificationOut]
+    unread_notifications: int
+    unread_messages: int
+    projects: list[UnreadProject]
+
+
+class NotifReadIn(BaseModel):
+    ids: Optional[list[int]] = None  # None = tout marquer comme lu
