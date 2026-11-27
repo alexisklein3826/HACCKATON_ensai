@@ -1,5 +1,5 @@
 # Avancement — alexisklein3826
-- Fait : backend complet (auth, agenda + import .ics, groupes, créneaux, réunions, rétroplanning, météo, fichiers), tests, seed, docs/API.md
-- En cours : frontend React (squelette)
+- Fait : MVP complet back + front, 11 tests OK, build front OK, seed démo, start.ps1, README
+- En cours : test visuel dans le navigateur
 - Bloqué : —
-- Prochaine étape : pages frontend, intégration, démo
+- Prochaine étape : retours UX après test, polish, préparation du pitch/démo

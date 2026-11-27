@@ -1,0 +1,139 @@
+// Client de l'API — miroir de docs/API.md
+export type User = { id: number; username: string; display_name: string; color: string };
+export type EventKind = "cours" | "perso" | "reunion" | "tache";
+export type CalEvent = {
+  id: number; title: string; start: string; end: string; kind: EventKind;
+  location: string | null; group_id: number | null; task_id: number | null;
+};
+export type Group = { id: number; name: string; invite_code: string; created_by: number; members: User[] };
+export type Slot = { start: string; end: string };
+export type ProjectType = "rapport" | "oral" | "code" | "mixte";
+export type TaskStatus = "todo" | "doing" | "done";
+export type PlannedTask = {
+  title: string; phase: string; est_hours: number; assignee_id: number | null; start: string; due: string; order: number;
+};
+export type Task = PlannedTask & { id: number; project_id: number; status: TaskStatus };
+export type Project = {
+  id: number; group_id: number; title: string; deadline: string; type: ProjectType; created_at: string; tasks: Task[];
+};
+export type PlanPreview = { tasks: PlannedTask[]; load: { user_id: number; display_name: string; hours: number }[] };
+export type Health = {
+  progress: number; expected_progress: number; weather: "soleil" | "nuageux" | "pluie"; days_left: number;
+  members: { user_id: number; display_name: string; color: string; hours_assigned: number; hours_done: number }[];
+  alerts: string[];
+};
+export type FileItem = {
+  id: number; group_id: number; subject: string; filename: string; content_type: string; size: number;
+  uploaded_by: User; uploaded_at: string;
+};
+type Auth = { access_token: string; user: User };
+
+const TOKEN_KEY = "gp_token";
+export const tokenStore = {
+  get: () => { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } },
+  set: (t: string) => { try { localStorage.setItem(TOKEN_KEY, t); } catch { /* navigation privée */ } },
+  clear: () => { try { localStorage.removeItem(TOKEN_KEY); } catch { /* idem */ } },
+};
+
+export class ApiError extends Error {
+  constructor(message: string, public status: number) { super(message); }
+}
+
+type Opts = { method?: string; body?: unknown; form?: FormData; blob?: boolean };
+
+async function request<T>(path: string, opts: Opts = {}): Promise<T> {
+  const headers: Record<string, string> = {};
+  const token = tokenStore.get();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (opts.body !== undefined) headers["Content-Type"] = "application/json";
+  const res = await fetch(`/api${path}`, {
+    method: opts.method ?? (opts.body !== undefined || opts.form ? "POST" : "GET"),
+    headers,
+    body: opts.form ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
+  });
+  if (!res.ok) {
+    if (res.status === 401 && !path.startsWith("/auth/")) {
+      tokenStore.clear();
+      window.location.assign("/login");
+    }
+    let msg = res.statusText || "Erreur";
+    try {
+      const j = await res.json();
+      msg = typeof j.detail === "string" ? j.detail : j.detail?.[0]?.msg ?? msg;
+    } catch { /* corps non JSON */ }
+    throw new ApiError(msg, res.status);
+  }
+  if (res.status === 204) return undefined as T;
+  return (opts.blob ? res.blob() : res.json()) as Promise<T>;
+}
+
+const qs = (p: Record<string, string | undefined>) => {
+  const s = new URLSearchParams(Object.entries(p).filter(([, v]) => v) as [string, string][]).toString();
+  return s ? `?${s}` : "";
+};
+
+export const api = {
+  login: (username: string, password: string) => request<Auth>("/auth/login", { body: { username, password } }),
+  register: (username: string, password: string, display_name: string) =>
+    request<Auth>("/auth/register", { body: { username, password, display_name } }),
+  me: () => request<User>("/auth/me"),
+
+  events: {
+    list: (start?: string, end?: string) => request<CalEvent[]>(`/events${qs({ start, end })}`),
+    create: (e: { title: string; start: string; end: string; kind?: EventKind; location?: string | null }) =>
+      request<CalEvent>("/events", { body: e }),
+    update: (id: number, e: Partial<CalEvent>) => request<CalEvent>(`/events/${id}`, { method: "PATCH", body: e }),
+    remove: (id: number) => request<void>(`/events/${id}`, { method: "DELETE" }),
+    importIcs: (file: File) => {
+      const form = new FormData();
+      form.append("file", file);
+      return request<{ imported: number; skipped: number }>("/events/import-ics", { form });
+    },
+  },
+
+  groups: {
+    list: () => request<Group[]>("/groups"),
+    get: (id: number) => request<Group>(`/groups/${id}`),
+    create: (name: string) => request<Group>("/groups", { body: { name } }),
+    join: (invite_code: string) => request<Group>("/groups/join", { body: { invite_code } }),
+    leave: (id: number) => request<void>(`/groups/${id}/leave`, { method: "DELETE" }),
+    slots: (id: number, q: { start: string; end: string; duration_minutes: number; day_start_hour: number; day_end_hour: number }) =>
+      request<Slot[]>(`/groups/${id}/slots`, { body: q }),
+    createMeeting: (id: number, m: { title: string; start: string; end: string; location?: string }) =>
+      request<CalEvent[]>(`/groups/${id}/meetings`, { body: m }),
+  },
+
+  projects: {
+    list: (groupId: number) => request<Project[]>(`/groups/${groupId}/projects`),
+    preview: (groupId: number, p: { title: string; deadline: string; type: ProjectType; total_hours?: number }) =>
+      request<PlanPreview>(`/groups/${groupId}/projects/plan-preview`, { body: p }),
+    create: (groupId: number, p: { title: string; deadline: string; type: ProjectType; tasks: PlannedTask[] }) =>
+      request<Project>(`/groups/${groupId}/projects`, { body: p }),
+    get: (id: number) => request<Project>(`/projects/${id}`),
+    remove: (id: number) => request<void>(`/projects/${id}`, { method: "DELETE" }),
+    health: (id: number) => request<Health>(`/projects/${id}/health`),
+    updateTask: (id: number, t: { status?: TaskStatus; assignee_id?: number | null; title?: string }) =>
+      request<Task>(`/tasks/${id}`, { method: "PATCH", body: t }),
+  },
+
+  files: {
+    list: (groupId: number, subject?: string, q?: string) =>
+      request<FileItem[]>(`/groups/${groupId}/files${qs({ subject, q })}`),
+    upload: (groupId: number, file: File, subject: string) => {
+      const form = new FormData();
+      form.append("file", file);
+      form.append("subject", subject);
+      return request<FileItem>(`/groups/${groupId}/files`, { form });
+    },
+    download: async (f: FileItem) => {
+      const blob = await request<Blob>(`/files/${f.id}/download`, { blob: true });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = f.filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    },
+    remove: (id: number) => request<void>(`/files/${id}`, { method: "DELETE" }),
+  },
+};

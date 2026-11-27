@@ -8,3 +8,6 @@ Format : `- AAAA-MM-JJ HH:MM [pseudo] décision — raison`
 - 2026-11-27 [alexisklein3826] Rétroplanning : gabarit de phases par type de projet + attribution gloutonne au moins chargé ; aperçu avec select de membre par tâche (pas de drag & drop) — simple et fiable
 - 2026-11-27 [alexisklein3826] Datetimes naïfs = heure de Paris partout (API, DB, .ics converti) — éviter les bugs de fuseau
 - 2026-11-27 [alexisklein3826] Backend complet + 11 tests OK + seed démo (lea/hugo/ines, demo1234, groupe ENSAI7)
+- 2026-11-27 [alexisklein3826] Frontend complet (login, dashboard, agenda+ics, groupes, rétroplanning, créneaux, fichiers, projet météo/kanban) codé par un seul compte — le 2e compte sert au polish/bonus
+- 2026-11-27 [alexisklein3826] Horaires des sessions/phases arrondis au quart d'heure — lisibilité de l'agenda
+- 2026-11-27 [alexisklein3826] Node 22 portable (MSI bloqué) dans %LOCALAPPDATA%\Programs\node, ajouté au PATH ; lancement via start.ps1

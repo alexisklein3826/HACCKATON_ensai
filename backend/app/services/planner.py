@@ -72,6 +72,15 @@ def _round_half(x: float) -> float:
     return max(0.5, round(x * 2) / 2)
 
 
+def _floor_quarter(d: datetime) -> datetime:
+    return d.replace(minute=d.minute - d.minute % 15, second=0, microsecond=0)
+
+
+def _ceil_quarter(d: datetime) -> datetime:
+    f = _floor_quarter(d)
+    return f if f == d else f + timedelta(minutes=15)
+
+
 def plan_project(
     member_ids: list[int],
     start: datetime,
@@ -93,7 +102,7 @@ def plan_project(
     cursor = start
     order = 0
     for i, (phase, tfrac, tasks) in enumerate(tpl["phases"]):
-        phase_end = deadline if i == len(tpl["phases"]) - 1 else cursor + span * (tfrac / time_sum)
+        phase_end = deadline if i == len(tpl["phases"]) - 1 else _floor_quarter(cursor + span * (tfrac / time_sum))
         for title, hfrac in sorted(tasks, key=lambda t: -t[1]):
             hours = _round_half(total * hfrac / hours_sum)
             assignee = None
@@ -140,7 +149,7 @@ def place_sessions(
                 break
             if one_per_day and ws.date() in used_days:
                 continue
-            ws_cursor = ws
+            ws_cursor = _ceil_quarter(ws)  # sessions calées sur des heures "rondes"
             while remaining > timedelta(0) and we - ws_cursor >= min(min_chunk, remaining):
                 length = min(max_chunk, remaining, we - ws_cursor)
                 sessions.append((ws_cursor, ws_cursor + length))
