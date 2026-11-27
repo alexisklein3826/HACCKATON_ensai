@@ -47,7 +47,7 @@ function Dropdown({ icon, label, children }: { icon: ReactNode; label: string; c
   return (
     <div ref={ref} className="relative">
       <button onClick={() => setOpen(!open)} title={label}
-        className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900">
+        className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-600 ring-1 ring-inset ring-slate-200 transition hover:bg-slate-100 hover:text-slate-900 sm:py-2 sm:ring-0">
         {icon}<span className="hidden sm:inline">{label}</span>
       </button>
       {open && (

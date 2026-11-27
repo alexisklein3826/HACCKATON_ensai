@@ -28,3 +28,4 @@ Format : `- AAAA-MM-JJ HH:MM [pseudo] décision — raison`
 - 2026-11-27 [alexisklein3826] Agenda : CM en bleu, TD/TP en violet ; nouveau type « sport » séparé des devoirs (orange, badge + filtre), travail de groupe passé en jaune ; migration auto perso→sport au démarrage
 - 2026-11-27 [alexisklein3826] Salle 013 = CM (comme les amphis) ; au démarrage, les cours importés (.ics) sont reclassés selon les règles en vigueur (les créneaux saisis à la main ne bougent pas)
 - 2026-11-27 [alexisklein3826] Travail personnel : session focus (Pomodoro) retirée de l'interface ; liste des tâches affichée avant le formulaire d'ajout (API focus conservée côté backend, inutilisée)
+- 2026-11-27 17:38 [remiprtz] Mobile : vue semaine de l'agenda défilable horizontalement (112 px/jour, heures fixes à gauche, barre de nav dédiée) ; règle CSS globale .grid > * { min-width: 0 } pour éviter le dézoom ; sélecteurs langue/thème du login sous l'encoche

@@ -8,8 +8,8 @@ import FullCalendar from "@fullcalendar/react";
 import timeGridPlugin from "@fullcalendar/timegrid";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { CalendarPlus, Clock, MapPin, Pencil, Trash2, Upload } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { CalendarPlus, ChevronLeft, ChevronRight, Clock, MapPin, Pencil, Trash2, Upload } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { api, type CalEvent, type SlotType } from "../api";
@@ -21,6 +21,7 @@ import { fmtDayLong, fmtTime, fromInputs, toDateInput, toLocalISO, toTimeInput }
 
 const FC_LOCALES: Record<Lang, LocaleInput> = { fr: frLocale, en: enLocale, es: esLocale };
 const DMY = { day: "2-digit", month: "2-digit", year: "numeric" } as const;
+const DAY_W = 112; // largeur d'un jour en vue semaine sur mobile (px)
 
 type Draft = {
   id?: number; title: string; date: string; start: string; end: string; slot: SlotType;
@@ -62,6 +63,17 @@ export default function Agenda() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [selected, setSelected] = useState<CalEvent | null>(null);
   const [filter, setFilter] = useState("all");
+  const calRef = useRef<FullCalendar>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [title, setTitle] = useState("");
+  const [view, setView] = useState("timeGridWeek");
+  const [mobile, setMobile] = useState(() => window.innerWidth < 768);
+  useEffect(() => {
+    const onResize = () => setMobile(window.innerWidth < 768);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  const bt = (FC_LOCALES[lang] as { buttonText?: Record<string, string> }).buttonText ?? {};
 
   const { data: events = [] } = useQuery({
     queryKey: ["events", range?.start, range?.end],
@@ -181,17 +193,40 @@ export default function Agenda() {
         })}
       </div>
 
+      {/* Barre de navigation mobile (hors de la zone qui défile horizontalement) */}
+      {mobile && (
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <div className="flex overflow-hidden rounded-lg ring-1 ring-inset ring-slate-300">
+            <button className="px-2.5 py-2 text-slate-700" onClick={() => calRef.current?.getApi().prev()} aria-label="prev"><ChevronLeft className="h-4 w-4" /></button>
+            <button className="border-x border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700" onClick={() => calRef.current?.getApi().today()}>{bt.today ?? "Today"}</button>
+            <button className="px-2.5 py-2 text-slate-700" onClick={() => calRef.current?.getApi().next()} aria-label="next"><ChevronRight className="h-4 w-4" /></button>
+          </div>
+          <div className="ml-auto flex overflow-hidden rounded-lg ring-1 ring-inset ring-slate-300">
+            {(["timeGridDay", "timeGridWeek", "dayGridMonth"] as const).map((v) => (
+              <button key={v} onClick={() => calRef.current?.getApi().changeView(v)}
+                className={clsx("px-3 py-2 text-xs font-semibold capitalize", view === v ? "bg-brand-600 text-onbrand" : "text-slate-700")}>
+                {v === "timeGridDay" ? bt.day ?? "Day" : v === "timeGridWeek" ? bt.week ?? "Week" : bt.month ?? "Month"}
+              </button>
+            ))}
+          </div>
+          <p className="w-full font-head text-base font-semibold capitalize text-slate-900">{title}</p>
+        </div>
+      )}
+
       <Card className="p-3 sm:p-4">
+        <div ref={scrollRef} className={clsx(mobile && view === "timeGridWeek" && "cf-hscroll -mx-3 overflow-x-auto overscroll-x-contain px-3")}>
+        <div style={mobile && view === "timeGridWeek" ? { minWidth: 7 * DAY_W + 44 } : undefined}>
         <FullCalendar
+          ref={calRef}
           plugins={[timeGridPlugin, dayGridPlugin, interactionPlugin]}
           locale={FC_LOCALES[lang]}
-          initialView={window.innerWidth < 768 ? "timeGridDay" : "timeGridWeek"}
-          headerToolbar={{ left: "prev,next today", center: "title", right: "timeGridDay,timeGridWeek,dayGridMonth" }}
+          initialView="timeGridWeek"
+          headerToolbar={mobile ? false : { left: "prev,next today", center: "title", right: "timeGridDay,timeGridWeek,dayGridMonth" }}
           views={{
-            timeGridWeek: { titleFormat: DMY, dayHeaderFormat: { weekday: "short", day: "2-digit", month: "2-digit" } },
+            timeGridWeek: { titleFormat: DMY, dayHeaderFormat: mobile ? { weekday: "short", day: "2-digit" } : { weekday: "short", day: "2-digit", month: "2-digit" } },
             timeGridDay: { titleFormat: { weekday: "long", ...DMY }, dayHeaderFormat: { weekday: "long", ...DMY } },
           }}
-          height="74vh"
+          height={mobile ? "auto" : "74vh"}
           slotMinTime="07:30:00"
           slotMaxTime="21:30:00"
           allDaySlot={false}
@@ -203,7 +238,18 @@ export default function Agenda() {
           eventClick={onClick}
           eventContent={(arg) => <EventCard arg={arg} />}
           eventClassNames="cf-event"
-          datesSet={(arg) => setRange({ start: toLocalISO(arg.start), end: toLocalISO(arg.end) })}
+          datesSet={(arg) => {
+            setRange({ start: toLocalISO(arg.start), end: toLocalISO(arg.end) });
+            setTitle(arg.view.title);
+            setView(arg.view.type);
+            // Semaine sur mobile : on fait défiler jusqu'au jour courant (ou lundi)
+            requestAnimationFrame(() => {
+              const el = scrollRef.current;
+              if (!el || arg.view.type !== "timeGridWeek") return;
+              const idx = Math.floor((Date.now() - arg.start.getTime()) / 86_400_000);
+              el.scrollLeft = idx >= 0 && idx < 7 ? idx * DAY_W : 0;
+            });
+          }}
           events={visible.map((e) => {
             const c = colorOf(e);
             return {
@@ -213,6 +259,8 @@ export default function Agenda() {
             };
           })}
         />
+        </div>
+        </div>
       </Card>
 
       {/* Détail d'un créneau */}

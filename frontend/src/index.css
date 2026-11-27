@@ -20,6 +20,9 @@
     transition: background-color 0.25s ease, color 0.25s ease;
   }
   h1, h2, h3 { font-family: var(--font-head); }
+  /* Mobile : un élément de grille ne doit jamais élargir la page (sinon le téléphone dézoome) */
+  .grid > * { min-width: 0; }
+  html, body { overflow-x: clip; }
 }
 
 @layer components {
@@ -80,3 +83,10 @@
 .fc .fc-timegrid-event.cf-event .fc-event-main { padding: 0; color: rgb(var(--slate-900)); }
 .fc .fc-daygrid-event.cf-event { margin-top: 2px; padding: 1px 0; }
 .fc .fc-timegrid-event-harness-inset .cf-event { box-shadow: 0 0 0 1px rgb(var(--surface)); }
+/* Semaine sur mobile (défilement horizontal) : colonne des heures fixée à gauche */
+.cf-hscroll .fc-scroller, .cf-hscroll .fc-scroller-harness, .cf-hscroll .fc-scroller-liquid-absolute { overflow: visible !important; }
+.cf-hscroll .fc-col-header .fc-timegrid-axis, .cf-hscroll .fc-timegrid-slot-label {
+  position: sticky; left: 0; z-index: 4; background: rgb(var(--surface));
+}
+.cf-hscroll .fc-timegrid-slots { z-index: 5; pointer-events: none; }
+.cf-hscroll .fc-timegrid-slot-label { pointer-events: auto; }

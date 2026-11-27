@@ -71,8 +71,8 @@ export default function Login() {
         </svg>
       </div>
 
-      <div className="relative flex items-center justify-center p-6 pt-20">
-        <div className="absolute right-4 top-4"><QuickPickers /></div>
+      <div className="relative flex items-center justify-center p-6 pt-[calc(env(safe-area-inset-top)+5rem)]">
+        <div className="absolute right-4 top-[calc(env(safe-area-inset-top)+1rem)] z-20"><QuickPickers /></div>
         <div className="w-full max-w-sm">
           <div className="mb-8 flex items-center gap-2 font-head text-lg font-bold text-slate-900 lg:hidden">
             <Logo className="h-8 w-8" /> Confluence
