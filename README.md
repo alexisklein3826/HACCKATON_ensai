@@ -10,7 +10,7 @@ Les projets de groupe, c'est souvent : une personne qui fait tout, des deadlines
 - **Créneaux communs** : croise les agendas de tous les membres et propose les créneaux où tout le monde est libre ; bouton **« Créer la réunion »** → ajoutée d'un coup dans l'agenda de chacun.
 - **Agenda perso** avec **import .ics** de l'emploi du temps (ADE, Google, Outlook), dédoublonné.
 - **Groupes** avec code d'invitation, **kanban** des tâches, **fichiers partagés** par matière (glisser-déposer, recherche).
-- **Météo du projet & équité** : avancement réel vs théorique (☀️ ⛅ 🌧️), heures assignées/faites par membre, alertes de retard ou de déséquilibre.
+- **Suivi du planning & équité** : avancement réel vs théorique (statut + écart en points), heures assignées/faites par membre, alertes de retard ou de déséquilibre.
 
 ## Lancer l'app (Windows)
 ```powershell

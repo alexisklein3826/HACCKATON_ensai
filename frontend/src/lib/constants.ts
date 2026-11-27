@@ -21,8 +21,9 @@ export const STATUS: Record<TaskStatus, { label: Key; dot: string }> = {
   done: { label: "status_done", dot: "bg-emerald-500" },
 };
 
-export const WEATHER = {
-  soleil: { emoji: "☀️", label: "weather_soleil", tone: "text-emerald-700 bg-emerald-50 ring-emerald-200" },
-  nuageux: { emoji: "⛅", label: "weather_nuageux", tone: "text-amber-700 bg-amber-50 ring-amber-200" },
-  pluie: { emoji: "🌧️", label: "weather_pluie", tone: "text-rose-700 bg-rose-50 ring-rose-200" },
-} as const satisfies Record<string, { emoji: string; label: Key; tone: string }>;
+// Statut de planning (clés = champ `weather` de l'API)
+export const SCHEDULE_STATUS = {
+  soleil: { dot: "bg-emerald-500", label: "status_soleil", tone: "text-emerald-700 bg-emerald-50 ring-emerald-200", text: "text-emerald-600" },
+  nuageux: { dot: "bg-amber-500", label: "status_nuageux", tone: "text-amber-700 bg-amber-50 ring-amber-200", text: "text-amber-600" },
+  pluie: { dot: "bg-rose-500", label: "status_pluie", tone: "text-rose-700 bg-rose-50 ring-rose-200", text: "text-rose-600" },
+} as const satisfies Record<string, { dot: string; label: Key; tone: string; text: string }>;

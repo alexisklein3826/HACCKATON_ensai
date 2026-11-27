@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { api, type Alert, type Group, type Task, type TaskStatus } from "../api";
 import { Avatar, Button, Card, Modal, PageHeader, ProgressBar, Spinner } from "../components/ui";
 import { useI18n, type Key } from "../i18n";
-import { PROJECT_TYPES, STATUS, WEATHER } from "../lib/constants";
+import { PROJECT_TYPES, SCHEDULE_STATUS, STATUS } from "../lib/constants";
 import { daysUntil, fmtDate } from "../lib/dates";
 import { useTheme } from "../theme";
 
@@ -90,7 +90,8 @@ export default function ProjectPage() {
   if (isLoading || !project || !group) return <Spinner />;
   const ty = PROJECT_TYPES[project.type];
   const days = daysUntil(project.deadline);
-  const w = health && WEATHER[health.weather];
+  const w = health && SCHEDULE_STATUS[health.weather];
+  const gap = health ? Math.round((health.progress - health.expected_progress) * 100) : 0;
   const left = days > 0 ? t("d_minus", { n: days }) : days === 0 ? t("due_today") : t("deadline_passed");
 
   return (
@@ -107,14 +108,17 @@ export default function ProjectPage() {
       {health && w && (
         <div className="mb-8 grid gap-4 lg:grid-cols-3">
           <Card className="p-5">
-            <p className="text-sm font-semibold text-slate-500">{t("weather_title")}</p>
-            <div className="mt-2 flex items-center gap-3">
-              <span className="text-5xl">{w.emoji}</span>
-              <div>
-                <p className="text-lg font-bold text-slate-900">{t(w.label)}</p>
-                <p className="text-sm text-slate-500">{t("days_left", { n: health.days_left })}</p>
-              </div>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm font-semibold text-slate-500">{t("schedule_title")}</p>
+              <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${w.tone}`}>
+                <span className={`h-1.5 w-1.5 rounded-full ${w.dot}`} /> {t(w.label)}
+              </span>
             </div>
+            <div className="mt-3 flex items-baseline gap-2">
+              <span className={`text-4xl font-bold tabular-nums ${w.text}`}>{gap > 0 ? "+" : ""}{gap}</span>
+              <span className="text-sm text-slate-500">{t("schedule_gap")}</span>
+            </div>
+            <p className="mt-1 text-sm text-slate-500">{t("days_left", { n: health.days_left })}</p>
             <div className="mt-5 space-y-3 text-sm">
               <div>
                 <div className="mb-1 flex justify-between"><span className="text-slate-600">{t("real_progress")}</span><b>{Math.round(health.progress * 100)} %</b></div>

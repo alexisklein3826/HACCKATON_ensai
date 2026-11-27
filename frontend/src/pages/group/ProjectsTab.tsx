@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { api, type Group, type Project } from "../../api";
 import { Button, Card, EmptyState, ProgressBar, Spinner } from "../../components/ui";
 import { useI18n } from "../../i18n";
-import { PROJECT_TYPES, WEATHER } from "../../lib/constants";
+import { PROJECT_TYPES, SCHEDULE_STATUS } from "../../lib/constants";
 import { daysUntil, fmtDate } from "../../lib/dates";
 
 function ProjectCard({ project }: { project: Project }) {
@@ -13,7 +13,7 @@ function ProjectCard({ project }: { project: Project }) {
   const ty = PROJECT_TYPES[project.type];
   const days = daysUntil(project.deadline);
   const done = project.tasks.filter((x) => x.status === "done").length;
-  const w = health ? WEATHER[health.weather] : null;
+  const w = health ? SCHEDULE_STATUS[health.weather] : null;
   return (
     <Link to={`/projets/${project.id}`}>
       <Card className="group h-full p-5 transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md">
@@ -22,7 +22,11 @@ function ProjectCard({ project }: { project: Project }) {
             <p className="text-xs font-medium text-slate-500">{ty.emoji} {t(ty.label)}</p>
             <h3 className="mt-1 font-semibold text-slate-900">{project.title}</h3>
           </div>
-          {w && <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${w.tone}`}>{w.emoji} {t(w.label)}</span>}
+          {w && (
+            <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${w.tone}`}>
+              <span className={`h-1.5 w-1.5 rounded-full ${w.dot}`} /> {t(w.label)}
+            </span>
+          )}
         </div>
         <div className="mt-4 flex items-center justify-between text-xs text-slate-500">
           <span>{t("tasks_count", { done, total: project.tasks.length })}</span>
