@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { AlertTriangle, Loader2, X } from "lucide-react";
+import { AlertTriangle, ChevronDown, Loader2, X } from "lucide-react";
 import { useI18n } from "../i18n";
 import { useEffect, type ButtonHTMLAttributes, type ReactNode } from "react";
 import type { User } from "../api";
@@ -103,6 +103,18 @@ export function EmptyState({ icon, title, children }: { icon: ReactNode; title: 
       <p className="font-semibold text-slate-700">{title}</p>
       {children && <div className="mt-1 max-w-sm text-sm text-slate-500">{children}</div>}
     </div>
+  );
+}
+
+/** Bouton discret « En savoir plus / Voir N de plus / Voir moins » */
+export function MoreButton({ open, onClick, count, className }: { open: boolean; onClick: () => void; count?: number; className?: string }) {
+  const { t } = useI18n();
+  return (
+    <button type="button" onClick={onClick}
+      className={clsx("inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:underline", className)}>
+      {open ? t("show_less") : count ? t("show_n_more", { n: count }) : t("show_more")}
+      <ChevronDown className={clsx("h-3.5 w-3.5 transition-transform", open && "rotate-180")} />
+    </button>
   );
 }
 

@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { collabApi, type Poll } from "../api";
 import { useAuth } from "../auth";
 import { useI18n } from "../i18n";
-import { AvatarStack, Button, Card } from "./ui";
+import { AvatarStack, Button, Card, MoreButton } from "./ui";
 
 function PollCard({ poll, highlight }: { poll: Poll; highlight: boolean }) {
   const { t, tErr } = useI18n();
@@ -78,6 +78,7 @@ export default function PollsPanel({ projectId, highlightId }: { projectId: numb
   const [question, setQuestion] = useState("");
   const [options, setOptions] = useState(["", ""]);
   const [multiple, setMultiple] = useState(false);
+  const [moreClosed, setMoreClosed] = useState(false);
 
   const create = useMutation({
     mutationFn: () => collabApi.createPoll(projectId, { question, options: options.filter((o) => o.trim()), multiple }),
@@ -128,7 +129,12 @@ export default function PollsPanel({ projectId, highlightId }: { projectId: numb
       )}
 
       {polls.length ? (
-        <div className="space-y-3">{polls.map((p) => <PollCard key={p.id} poll={p} highlight={p.id === highlightId} />)}</div>
+        <div className="space-y-3">
+          {polls.filter((p) => !p.closed || moreClosed || p.id === highlightId).map((p) => <PollCard key={p.id} poll={p} highlight={p.id === highlightId} />)}
+          {polls.some((p) => p.closed) && (
+            <MoreButton open={moreClosed} count={polls.filter((p) => p.closed).length} onClick={() => setMoreClosed(!moreClosed)} />
+          )}
+        </div>
       ) : !open && <p className="text-sm text-slate-500">{t("poll_none")}</p>}
     </Card>
   );

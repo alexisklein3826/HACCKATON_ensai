@@ -12,7 +12,7 @@ import PeoplePicker from "../components/PeoplePicker";
 import TaskModal from "../components/TaskModal";
 import ScheduleGauge from "../components/ScheduleGauge";
 import { useAuth } from "../auth";
-import { Avatar, AvatarStack, Button, Card, ErrorState, Modal, PageHeader, ProgressBar, Spinner } from "../components/ui";
+import { Avatar, AvatarStack, Button, Card, ErrorState, Modal, MoreButton, PageHeader, ProgressBar, Spinner } from "../components/ui";
 import { useI18n, type Key } from "../i18n";
 import { PROJECT_TYPES, SCHEDULE_STATUS, STATUS } from "../lib/constants";
 import { daysUntil, fmtDate, fmtH } from "../lib/dates";
@@ -63,6 +63,8 @@ export default function ProjectPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [moreAlerts, setMoreAlerts] = useState(false);
+  const [moreDone, setMoreDone] = useState(false);
   const [params, setParams] = useSearchParams();
   const openTaskId = Number(params.get("tache")) || null;
   const pollId = Number(params.get("sondage")) || null;
@@ -164,11 +166,14 @@ export default function ProjectPage() {
             </div>
             {health.alerts.length > 0 ? (
               <ul className="mt-3 space-y-1.5">
-                {health.alerts.map((a, i) => (
+                {health.alerts.slice(0, moreAlerts ? undefined : 1).map((a, i) => (
                   <li key={i} className="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> {alertText(a)}
                   </li>
                 ))}
+                {health.alerts.length > 1 && (
+                  <li><MoreButton open={moreAlerts} count={health.alerts.length - 1} onClick={() => setMoreAlerts(!moreAlerts)} /></li>
+                )}
               </ul>
             ) : <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{t("all_good")}</p>}
           </Card>
@@ -185,11 +190,14 @@ export default function ProjectPage() {
                 <span className="ml-auto rounded-full bg-surface px-2 text-xs text-slate-500">{col.length}</span>
               </p>
               <div className="space-y-2">
-                {col.map((task) => (
+                {(status === "done" && !moreDone ? col.slice(-3) : col).map((task) => (
                   <TaskCard key={task.id} task={task} group={group} onChange={(patch) => update.mutate({ id: task.id, patch })}
                     onOpen={() => openTask(task.id)} onPeople={(ids) => people.mutate({ id: task.id, ids })} />
                 ))}
                 {!col.length && <p className="py-6 text-center text-xs text-slate-400">{t("empty_col")}</p>}
+                {status === "done" && col.length > 3 && (
+                  <MoreButton className="px-1" open={moreDone} count={col.length - 3} onClick={() => setMoreDone(!moreDone)} />
+                )}
               </div>
             </div>
           );

@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { api, personalApi, surveyApi, type CalEvent, type PersonalTask } from "../api";
 import { useAuth } from "../auth";
 import { RsvpButtons } from "../components/MeetingRsvp";
-import { AvatarStack, Card, EmptyState, ErrorState, Spinner } from "../components/ui";
+import { AvatarStack, Card, EmptyState, ErrorState, MoreButton, Spinner } from "../components/ui";
 import { useI18n } from "../i18n";
 import { colorOf, labelOf } from "../lib/agenda";
 import { PERSO, PRIORITY } from "../lib/constants";
@@ -66,6 +66,8 @@ export default function Dashboard() {
   const { t, tErr } = useI18n();
   const today = startOfDay(new Date());
   const in7 = addDays(today, 7);
+  const [moreNext, setMoreNext] = useState(false);
+  const [morePerso, setMorePerso] = useState(false);
   const [dayOffset, setDayOffset] = useState(0); // 0 = aujourd'hui, 1 = demain, …
   const { data: events, isLoading, error: eventsError, refetch } = useQuery({
     queryKey: ["events", toLocalISO(today), toLocalISO(in7)],
@@ -92,7 +94,7 @@ export default function Dashboard() {
   // Aujourd'hui : seulement ce qui reste ; autres jours : toute la journée
   const todayEvents = (dayOffset === 0 ? upcoming : (events ?? []).filter((e) => e.slot_type !== "autre"))
     .filter((e) => sameDay(new Date(e.start), selectedDay));
-  const next = upcoming.filter((e) => e.kind === "tache" || e.kind === "reunion").filter((e) => !sameDay(new Date(e.start), now)).slice(0, 6);
+  const next = upcoming.filter((e) => e.kind === "tache" || e.kind === "reunion").filter((e) => !sameDay(new Date(e.start), now)).slice(0, 10);
   const firstName = user?.display_name.split(" ")[0] ?? "";
 
   // Travail personnel : à faire triées par échéance (retards d'abord), priorité en départage
@@ -178,7 +180,7 @@ export default function Dashboard() {
           <h2 className="mb-2 font-semibold text-slate-800">{t("upcoming_title")}</h2>
           {isLoading ? <Spinner /> : next.length ? (
             <div>
-              {next.map((e, i) => {
+              {next.slice(0, moreNext ? next.length : 4).map((e, i) => {
                 const newDay = i === 0 || !sameDay(new Date(e.start), new Date(next[i - 1].start));
                 return (
                   <div key={e.id}>
@@ -187,6 +189,7 @@ export default function Dashboard() {
                   </div>
                 );
               })}
+              {next.length > 4 && <MoreButton className="mt-2" open={moreNext} count={next.length - 4} onClick={() => setMoreNext(!moreNext)} />}
             </div>
           ) : <p className="py-8 text-center text-sm text-slate-500">{t("upcoming_empty")}</p>}
         </Card>
@@ -202,13 +205,14 @@ export default function Dashboard() {
         </div>
         {loadingPerso ? <Spinner /> : todo.length ? (
           <div className="grid gap-x-8 lg:grid-cols-2">
-            {todo.slice(0, 8).map((x) => (
+            {todo.slice(0, morePerso ? 12 : 4).map((x) => (
               <div key={x.id} className="border-b border-slate-100 last:border-0 lg:[&:nth-last-child(2):nth-child(odd)]:border-0">
                 <PersoRow task={x} onDone={() => complete.mutate(x.id)} />
               </div>
             ))}
           </div>
         ) : <p className="py-6 text-center text-sm text-slate-500">{t("personal_none")}</p>}
+        {todo.length > 4 && <MoreButton className="mt-2" open={morePerso} count={Math.min(todo.length, 12) - 4} onClick={() => setMorePerso(!morePerso)} />}
       </Card>
 
       <h2 className="mb-3 mt-8 font-semibold text-slate-800">{t("nav_groups")}</h2>

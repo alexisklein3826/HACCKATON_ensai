@@ -8,7 +8,7 @@ import { fmtDate, fmtH } from "../lib/dates";
 import { FREQ_KEY, MODE_KEY, TARGET_KEY, WORK_MODE_KEY } from "../lib/survey";
 import ProjectSurvey from "./ProjectSurvey";
 import TaskEditor from "./TaskEditor";
-import { Avatar, Button, Card } from "./ui";
+import { Avatar, AvatarStack, Button, Card, MoreButton } from "./ui";
 
 function Check({ ok, label }: { ok: boolean; label: string }) {
   return (
@@ -22,6 +22,7 @@ function Check({ ok, label }: { ok: boolean; label: string }) {
 export default function ProjectSurveyPanel({ project, group, me }: { project: Project; group: Group; me: number }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const { data } = useQuery({ queryKey: ["answers", project.id], queryFn: () => surveyApi.answers(project.id) });
   if (!data) return null;
 
@@ -41,6 +42,15 @@ export default function ProjectSurveyPanel({ project, group, me }: { project: Pr
         </Card>
       )}
 
+      {!draft && !expanded ? (
+        <Card className="mb-6 flex flex-wrap items-center gap-3 p-4">
+          <AvatarStack users={data.members.map((m) => m.user)} max={5} />
+          <span className="text-sm font-medium text-slate-700">{t("answered_n", { n: done, total: data.members.length })}</span>
+          <span className="text-sm text-slate-500">· {t("charter_internal", { date: fmtDate(c.internal_deadline), n: c.buffer_days })}</span>
+          {c.divergent && <AlertTriangle className="h-4 w-4 text-amber-500" />}
+          <MoreButton className="ml-auto" open={false} onClick={() => setExpanded(true)} />
+        </Card>
+      ) : (
       <Card className="mb-6 grid gap-5 p-5 md:grid-cols-2">
         <div>
           <div className="mb-3 flex items-center justify-between gap-2">
@@ -88,7 +98,9 @@ export default function ProjectSurveyPanel({ project, group, me }: { project: Pr
             </div>
           )}
         </div>
+        {!draft && <MoreButton className="md:col-span-2" open onClick={() => setExpanded(false)} />}
       </Card>
+      )}
 
       {draft && (data.ready ? (
         <>

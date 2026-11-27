@@ -6,7 +6,7 @@ import { collabApi, type Group, type Task } from "../api";
 import { useAuth } from "../auth";
 import { useI18n } from "../i18n";
 import { fmtDateTime } from "../lib/dates";
-import { Avatar, Button, Modal } from "./ui";
+import { Avatar, Button, Modal, MoreButton } from "./ui";
 
 /** Met en valeur les @mentions dans un commentaire */
 function Body({ text }: { text: string }) {
@@ -26,6 +26,7 @@ export default function TaskModal({ task, group, projectId, onClose }: {
   const { user } = useAuth();
   const qc = useQueryClient();
   const [body, setBody] = useState("");
+  const [allComments, setAllComments] = useState(false);
   const { data: comments = [] } = useQuery({
     queryKey: ["comments", task?.id], queryFn: () => collabApi.comments(task!.id), enabled: !!task,
   });
@@ -83,7 +84,10 @@ export default function TaskModal({ task, group, projectId, onClose }: {
           <p className="label">{t("task_comments")}</p>
           <div className="max-h-72 space-y-3 overflow-y-auto pr-1">
             {!comments.length && <p className="text-sm text-slate-400">{t("no_comments")}</p>}
-            {comments.map((c) => (
+            {comments.length > 3 && !allComments && (
+              <MoreButton open={false} count={comments.length - 3} onClick={() => setAllComments(true)} />
+            )}
+            {(allComments ? comments : comments.slice(-3)).map((c) => (
               <div key={c.id} className="flex gap-2.5">
                 <Avatar user={c.author} size={8} />
                 <div className="min-w-0 flex-1 rounded-xl bg-slate-50 px-3 py-2">
