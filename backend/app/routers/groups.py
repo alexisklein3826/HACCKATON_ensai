@@ -8,7 +8,7 @@ from sqlmodel import Session, select
 from app.deps import CurrentUser, SessionDep, group_members, require_member, user_read
 from app.models import Event, Group, Membership, Notification, UserProfile, not_declined
 from app.services.notify import dispatch
-from app.schemas import EventRead, GroupIn, GroupRead, JoinIn, MeetingIn, SlotOut, SlotQuery
+from app.schemas import EventRead, GroupIn, GroupPreview, GroupRead, JoinIn, MeetingIn, SlotOut, SlotQuery
 from app.services.prefs import awake, intersect, preferred, prefs_of
 from app.services.slots import free_in_windows
 
@@ -63,20 +63,34 @@ def create_group(data: GroupIn, session: SessionDep, user: CurrentUser):
     return group_read(session, g)
 
 
-@router.post("/join", response_model=GroupRead)
-def join_group(data: JoinIn, session: SessionDep, user: CurrentUser):
-    typed = "".join(ch for ch in data.invite_code.upper() if ch.isalnum())
+def _find_group(session: Session, raw: str) -> Group | None:
+    typed = "".join(ch for ch in raw.upper() if ch.isalnum())
     g = session.exec(select(Group).where(Group.invite_code == typed)).first()
     if g is None:  # tolère I/1, O/0, S/5… (anciens codes ou recopie approximative)
         canon = _canon(typed)
         matches = [x for x in session.exec(select(Group)).all() if _canon(x.invite_code) == canon]
         g = matches[0] if len(matches) == 1 else None
+    return g
+
+
+@router.post("/join", response_model=GroupRead)
+def join_group(data: JoinIn, session: SessionDep, user: CurrentUser):
+    g = _find_group(session, data.invite_code)
     if g is None:
         raise HTTPException(404, "Code d'invitation invalide")
     if session.get(Membership, (user.id, g.id)) is None:
         session.add(Membership(user_id=user.id, group_id=g.id))
         session.commit()
     return group_read(session, g)
+
+
+@router.get("/invite/{code}", response_model=GroupPreview)
+def invite_preview(code: str, session: SessionDep):
+    """Public (lien / QR code d'invitation) : nom du groupe et membres, avant connexion ou avant de rejoindre."""
+    g = _find_group(session, code)
+    if g is None:
+        raise HTTPException(404, "Lien d'invitation invalide")
+    return GroupPreview(id=g.id, name=g.name, members=[user_read(u) for u in group_members(session, g.id)])
 
 
 @router.get("/{group_id}", response_model=GroupRead)

@@ -53,6 +53,7 @@ Alert       { code: "late"|"unassigned"|"overloaded"|"underloaded"|"behind", par
 | GET | `/groups` | — | `Group[]` (mes groupes) |
 | POST | `/groups` | `{name}` | 201 `Group` (code d'invitation 6 caractères) |
 | POST | `/groups/join` | `{invite_code}` | `Group` |
+| GET | `/groups/invite/{code}` | — | `{id, name, members: User[]}` — **public** (lien / QR code d'invitation `/rejoindre/{code}`), code tolérant comme `/join` ; 404 si inconnu |
 | GET | `/groups/{id}` | — | `Group` |
 | DELETE | `/groups/{id}/leave` | — | 204 |
 | POST | `/groups/{id}/slots` | `{start, end, duration_minutes=60, day_start_hour=8, day_end_hour=22}` | `Slot[]` (40 max, chronologique) — créneaux où **tous** les membres sont libres |
@@ -146,7 +147,7 @@ Front : onglet « Discussion » de la page groupe (`?tab=discussion&projet=&salo
 Le compte (`/auth/me`, login, register) renvoie `MeRead` = `User` + `{email|null, email_notifs, google}` (champs privés, jamais dans les listes de membres).
 | Méthode | Route | Corps | Réponse |
 |---|---|---|---|
-| GET | `/auth/config` | — | `{google_client_id|null, push_key|null, email: bool}` — ce que le serveur sait faire |
+| GET | `/auth/config` | — | `{google_client_id|null, push_key|null, email: bool, demo: bool, app_url|null}` — ce que le serveur sait faire (`app_url` = `GP_APP_URL`, adresse publique pour les liens d'invitation) |
 | POST | `/auth/register` | `+ email?` | (inchangé sinon) |
 | PATCH | `/auth/me` | `+ email?` (`null` = retirer, 409 si pris), `email_notifs?` | `MeRead` |
 | POST | `/auth/google` | `{credential}` (jeton Google Identity Services) | `{access_token, user}` — crée / relie le compte par `google_sub` puis e-mail |

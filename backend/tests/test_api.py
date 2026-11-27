@@ -124,3 +124,17 @@ def test_group_slots_meeting_project_files(client):
     assert client.get(f"/api/groups/{g['id']}/files?q=note", headers=a["h"]).json()[0]["id"] == fid
     assert client.get(f"/api/files/{fid}/download", headers=a["h"]).content == b"hello"
     assert client.delete(f"/api/files/{fid}", headers=a["h"]).status_code == 204
+
+def test_invite_link_preview(client):
+    """Lien / QR code d'invitation : aperçu public du groupe, tolérant comme la jonction."""
+    a, b = register(client, "nora"), register(client, "theo")
+    g = client.post("/api/groups", headers=a["h"], json={"name": "Projet Stat"}).json()
+    r = client.get(f"/api/groups/invite/{g['invite_code']}")  # sans être connecté
+    assert r.status_code == 200 and r.json()["id"] == g["id"] and r.json()["name"] == "Projet Stat"
+    assert [m["username"] for m in r.json()["members"]] == ["nora"] and "invite_code" not in r.json()
+    spaced = " ".join(g["invite_code"].lower())
+    assert client.get(f"/api/groups/invite/{spaced}").json()["id"] == g["id"]
+    assert client.get("/api/groups/invite/ZZZZZZ").status_code == 404
+    joined = client.post("/api/groups/join", headers=b["h"], json={"invite_code": g["invite_code"]}).json()
+    assert len(joined["members"]) == 2
+    assert len(client.get(f"/api/groups/invite/{g['invite_code']}").json()["members"]) == 2

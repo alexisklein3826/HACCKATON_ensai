@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { api } from "../api";
 import { AvatarStack, Button, Card, EmptyState, ErrorState, PageHeader, Spinner } from "../components/ui";
 import { useI18n } from "../i18n";
+import { codeFromInput } from "../lib/invite";
 
 export default function Groups() {
   const qc = useQueryClient();
@@ -49,8 +50,8 @@ export default function Groups() {
         <Card className="p-5">
           <h3 className="mb-3 flex items-center gap-2 font-semibold text-slate-800"><Ticket className="h-4 w-4 text-brand-600" /> {t("join_with_code")}</h3>
           <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); join.mutate(); }}>
-            <input className="input font-mono uppercase tracking-widest" placeholder="AB12CD" maxLength={6} value={code}
-              onChange={(e) => setCode(e.target.value.toUpperCase())} required />
+            <input className="input font-mono uppercase tracking-widest" placeholder="AB12CD" value={code}
+              onChange={(e) => setCode(codeFromInput(e.target.value))} required />
             <Button type="submit" variant="secondary" loading={join.isPending}>{t("join")}</Button>
           </form>
         </Card>

@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { BellRing, CalendarClock, Copy, FolderOpen, LayoutList, MessagesSquare, Sparkles, Users } from "lucide-react";
+import { BellRing, CalendarClock, FolderOpen, LayoutList, MessagesSquare, QrCode, Sparkles, Users } from "lucide-react";
+import { useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
-import { toast } from "sonner";
 import { api, surveyApi } from "../api";
+import InviteDialog from "../components/InviteDialog";
 import { Avatar, Button, Card, PageHeader, Spinner, Tabs } from "../components/ui";
 import { useI18n } from "../i18n";
 import { useNotifications } from "../components/Notifications";
@@ -23,6 +24,7 @@ export default function GroupPage() {
   const [params, setParams] = useSearchParams();
   const tab = (params.get("tab") as Tab) || "projets";
   const setTab = (x: Tab) => setParams({ tab: x }, { replace: true });
+  const [inviting, setInviting] = useState(false);
   const { data: group, isLoading, error } = useQuery({ queryKey: ["group", groupId], queryFn: () => api.groups.get(groupId) });
   const { data: notif } = useNotifications();
   const chatUnread = (notif?.projects ?? []).filter((p) => p.group_id === groupId).reduce((s, p) => s + p.unread + p.mentions, 0);
@@ -41,26 +43,19 @@ export default function GroupPage() {
   if (isLoading) return <Spinner />;
   if (error || !group) return <p className="text-rose-600">{error ? tErr(error) : t("group_not_found")}</p>;
 
-  async function copyCode() {
-    try {
-      await navigator.clipboard.writeText(group!.invite_code);
-      toast.success(t("code_copied"));
-    } catch {
-      toast.info(t("code_is", { code: group!.invite_code }));
-    }
-  }
-
   return (
     <>
       <PageHeader
         title={group.name}
         subtitle={t("members_n", { n: group.members.length })}
         actions={
-          <button onClick={copyCode} className="flex items-center gap-2 rounded-lg border border-dashed border-brand-300 bg-brand-50 px-3 py-2 text-sm text-brand-700 hover:bg-brand-100">
-            {t("invite_code")} <span className="font-mono font-bold tracking-widest">{group.invite_code}</span> <Copy className="h-3.5 w-3.5" />
+          <button onClick={() => setInviting(true)} title={t("invite_title", { name: group.name })}
+            className="flex items-center gap-2 rounded-lg border border-dashed border-brand-300 bg-brand-50 px-3 py-2 text-sm text-brand-700 hover:bg-brand-100">
+            <QrCode className="h-4 w-4" /> {t("invite_btn")} <span className="font-mono font-bold tracking-widest">{group.invite_code}</span>
           </button>
         }
       />
+      <InviteDialog group={group} open={inviting} onClose={() => setInviting(false)} />
       {remind && team && (
         <Card className="mb-4 flex flex-wrap items-center gap-3 border-amber-200 bg-amber-50/60 p-4">
           <BellRing className="h-5 w-5 text-amber-600" />

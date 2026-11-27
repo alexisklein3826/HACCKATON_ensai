@@ -3,7 +3,7 @@ export type User = {
   id: number; username: string; display_name: string; color: string; avatar?: string | null;
   email?: string | null; email_notifs?: boolean; google?: boolean; // champs privés : seulement pour soi
 };
-export type AuthConfig = { google_client_id: string | null; push_key: string | null; email: boolean; demo?: boolean };
+export type AuthConfig = { google_client_id: string | null; push_key: string | null; email: boolean; demo?: boolean; app_url?: string | null };
 export type EventKind = "cours" | "perso" | "reunion" | "tache";
 export type CalEvent = {
   id: number; title: string; start: string; end: string; kind: EventKind;
@@ -15,6 +15,7 @@ export type Rsvp = "pending" | "accepted" | "declined";
 export type Attendee = { user_id: number; display_name: string; color: string; rsvp: Rsvp | null };
 export type SlotType = "cm" | "td" | "tp" | "perso" | "sport" | "groupe" | "reunion" | "autre" | "revision";
 export type Group = { id: number; name: string; invite_code: string; created_by: number; members: User[] };
+export type GroupPreview = { id: number; name: string; members: User[] };
 export type Slot = { start: string; end: string; ideal?: boolean };
 export type ProjectType = "rapport" | "oral" | "code" | "mixte";
 export type TaskStatus = "todo" | "doing" | "done";
@@ -123,6 +124,7 @@ export const api = {
   groups: {
     list: () => request<Group[]>("/groups"),
     get: (id: number) => request<Group>(`/groups/${id}`),
+    invite: (code: string) => request<GroupPreview>(`/groups/invite/${encodeURIComponent(code)}`),
     create: (name: string) => request<Group>("/groups", { body: { name } }),
     join: (invite_code: string) => request<Group>("/groups/join", { body: { invite_code } }),
     leave: (id: number) => request<void>(`/groups/${id}/leave`, { method: "DELETE" }),

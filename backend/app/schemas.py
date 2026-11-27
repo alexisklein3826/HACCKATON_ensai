@@ -61,6 +61,7 @@ class AuthConfig(BaseModel):
     push_key: Optional[str]
     email: bool
     demo: bool = True  # boutons « Comptes de démo » sur la page de connexion
+    app_url: Optional[str] = None  # adresse publique (tunnel) : liens et QR codes d'invitation
 
 
 class PushSubIn(BaseModel):
@@ -163,6 +164,13 @@ class GroupRead(BaseModel):
     name: str
     invite_code: str
     created_by: int
+    members: list[UserRead]
+
+
+class GroupPreview(BaseModel):
+    """Aperçu d'un groupe à partir de son lien d'invitation (visible sans être membre)."""
+    id: int
+    name: str
     members: list[UserRead]
 
 

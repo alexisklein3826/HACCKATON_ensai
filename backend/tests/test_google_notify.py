@@ -76,7 +76,7 @@ def test_push_requires_config_and_unsubscribe(client, monkeypatch):
     a = register(client, "ines")
     body = {"endpoint": "https://push.example/xyz", "keys": {"p256dh": "k", "auth": "a"}}
     assert client.post("/api/push/subscribe", headers=a["h"], json=body).status_code == 503
-    assert client.get("/api/auth/config").json() == {"google_client_id": None, "push_key": None, "email": False, "demo": True}
+    assert client.get("/api/auth/config").json() == {"google_client_id": None, "push_key": None, "email": False, "demo": True, "app_url": None}
     monkeypatch.setenv("GP_VAPID_PUBLIC", "pub")
     monkeypatch.setenv("GP_VAPID_PRIVATE", "priv")
     assert client.get("/api/auth/config").json()["push_key"] == "pub"

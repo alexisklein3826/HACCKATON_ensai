@@ -3,6 +3,7 @@ import clsx from "clsx";
 import { Bell, Check, ClipboardList, KeyRound, Languages, LogOut, Palette, UserRound } from "lucide-react";
 import NotificationSettings from "../components/NotificationSettings";
 import { useState, type FormEvent, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { api, surveyApi } from "../api";
 import ProfileSurvey from "../components/ProfileSurvey";
@@ -29,6 +30,7 @@ function Section({ icon, title, sub, children }: { icon: ReactNode; title: strin
 
 export default function Settings() {
   const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const { data: profile } = useQuery({ queryKey: ["profile"], queryFn: surveyApi.profile });
   const [surveyOpen, setSurveyOpen] = useState(false);
   const { t, tErr, lang, setLang } = useI18n();
@@ -114,7 +116,7 @@ export default function Settings() {
         </Section>
 
         <Section icon={<LogOut className="h-4 w-4" />} title={t("session")} sub={t("logout_sub")}>
-          <Button variant="danger" onClick={logout}><LogOut className="h-4 w-4" /> {t("logout")}</Button>
+          <Button variant="danger" onClick={() => { navigate("/login", { replace: true }); logout(); }}><LogOut className="h-4 w-4" /> {t("logout")}</Button>
         </Section>
       </div>
     </>

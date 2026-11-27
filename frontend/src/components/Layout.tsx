@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import { CalendarDays, LayoutDashboard, ListChecks, Settings, Users } from "lucide-react";
 import { useState } from "react";
-import { Link, NavLink, Outlet } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { api, surveyApi } from "../api";
 import { useAuth } from "../auth";
 import { useI18n } from "../i18n";
@@ -24,6 +24,7 @@ export default function Layout() {
   // Questionnaire de compte : proposé tant qu'il n'est pas rempli (« Plus tard » mémorisé sur l'appareil)
   const { data: profile } = useQuery({ queryKey: ["profile"], queryFn: surveyApi.profile });
   const laterKey = `confluence_profile_later_${user?.id}`;
+  const joining = useLocation().pathname.startsWith("/rejoindre/"); // questionnaire après avoir rejoint le groupe
   const [dismissed, setDismissed] = useState(() => { try { return !!localStorage.getItem(laterKey); } catch { return false; } });
   const NAV = [
     { to: "/", label: t("nav_dashboard"), icon: LayoutDashboard, end: true },
@@ -111,7 +112,7 @@ export default function Layout() {
           <Outlet />
         </div>
       </main>
-      <ProfileSurvey open={!!profile && !profile.exists && !dismissed} onClose={() => setDismissed(true)}
+      <ProfileSurvey open={!!profile && !profile.exists && !dismissed && !joining} onClose={() => setDismissed(true)}
         onLater={() => { try { localStorage.setItem(laterKey, "1"); } catch { /* privé */ } setDismissed(true); }} />
     </div>
     </NotificationsProvider>

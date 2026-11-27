@@ -1,15 +1,34 @@
 import { useQuery } from "@tanstack/react-query";
 import { CalendarClock, CalendarSearch, FolderOpen, Scale } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import GoogleButton from "../components/GoogleButton";
 import { Logo, QuickPickers } from "../components/Logo";
-import { Button } from "../components/ui";
+import { AvatarStack, Button } from "../components/ui";
 import { useI18n } from "../i18n";
+import { safeNext } from "../lib/invite";
 import { useTheme } from "../theme";
+
+/** Arrivée par un lien / QR code d'invitation : on montre le groupe à rejoindre. */
+function InviteBanner({ code }: { code: string }) {
+  const { t } = useI18n();
+  const { data, error } = useQuery({ queryKey: ["invite", code], queryFn: () => api.groups.invite(code), retry: false });
+  if (error) return <p className="mb-6 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{t("invite_invalid")}</p>;
+  if (!data) return null;
+  return (
+    <div className="mb-6 flex items-center gap-3 rounded-xl border border-brand-200 bg-brand-50 p-3">
+      <AvatarStack users={data.members} max={3} />
+      <div className="min-w-0">
+        <p className="text-xs font-semibold uppercase tracking-wider text-brand-600">{t("invite_label")}</p>
+        <p className="truncate font-semibold text-slate-900">{data.name}</p>
+        <p className="text-xs text-slate-500">{t("login_invite")}</p>
+      </div>
+    </div>
+  );
+}
 
 export default function Login() {
   const { login, register, loginWithGoogle } = useAuth();
@@ -17,7 +36,10 @@ export default function Login() {
   const { t, tErr } = useI18n();
   const { data: config } = useQuery({ queryKey: ["auth-config"], queryFn: api.authConfig, staleTime: 60_000 });
   const navigate = useNavigate();
-  const [mode, setMode] = useState<"login" | "register">("login");
+  const { code } = useParams();
+  const [params] = useSearchParams();
+  const next = code ? `/rejoindre/${code}` : safeNext(params.get("next"));
+  const [mode, setMode] = useState<"login" | "register">(code ? "register" : "login");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -37,7 +59,7 @@ export default function Login() {
     try {
       if (mode === "login") await login(username, password);
       else await register(username, password, displayName, email);
-      navigate("/");
+      navigate(next, { replace: true });
     } catch (err) {
       toast.error(tErr(err));
     } finally {
@@ -47,14 +69,14 @@ export default function Login() {
 
   async function google(credential: string) {
     setBusy(true);
-    try { await loginWithGoogle(credential); navigate("/"); }
+    try { await loginWithGoogle(credential); navigate(next, { replace: true }); }
     catch (err) { toast.error(tErr(err)); }
     finally { setBusy(false); }
   }
 
   async function demo(u: string) {
     setBusy(true);
-    try { await login(u, "demo1234"); navigate("/"); }
+    try { await login(u, "demo1234"); navigate(next, { replace: true }); }
     catch (err) { toast.error(tErr(err)); }
     finally { setBusy(false); }
   }
@@ -89,6 +111,7 @@ export default function Login() {
           <div className="mb-8 flex items-center gap-2 font-head text-lg font-bold text-slate-900 lg:hidden">
             <Logo className="h-8 w-8" /> Confluence
           </div>
+          {code && <InviteBanner code={code} />}
           <h2 className="text-2xl font-bold text-slate-900">{mode === "login" ? t("login_welcome") : t("register_title")}</h2>
           <p className="mt-1 text-sm text-slate-500">{mode === "login" ? t("login_sub") : t("register_sub")}</p>
 
