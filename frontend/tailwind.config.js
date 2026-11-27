@@ -17,7 +17,7 @@ export default {
         surface: "rgb(var(--surface) / <alpha-value>)",
         onbrand: "rgb(var(--onbrand) / <alpha-value>)",
       },
-      boxShadow: { card: "0 1px 2px rgb(15 23 42 / 0.04), 0 1px 3px rgb(15 23 42 / 0.06)" },
+      boxShadow: { card: "0 1px 2px rgb(15 23 42 / 0.05), 0 10px 30px -14px rgb(15 23 42 / 0.18)" },
     },
   },
   plugins: [],

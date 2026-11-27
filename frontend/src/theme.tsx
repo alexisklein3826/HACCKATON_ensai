@@ -22,7 +22,7 @@ const SKY: Scale = ["#f0f9ff", "#e0f2fe", "#bae6fd", "#7dd3fc", "#38bdf8", "#0ea
 export const THEMES: Record<ThemeId, Theme> = {
   nuit: {
     id: "nuit", name: "Nuit fluviale", desc: "Sombre, accents cyan", dark: true,
-    fontHead: "Plus Jakarta Sans", fontBody: "Inter",
+    fontHead: "Sora", fontBody: "DM Sans",
     slate: ["#0b1220", "#131d30", "#1e293b", "#2b3a52", "#64748b", "#94a3b8", "#a9b6c8", "#cbd5e1", "#e2e8f0", "#f1f5f9"],
     brand: ["#0e3a52", "#104a66", "#155e75", "#0e7490", "#06b6d4", "#22d3ee", "#22d3ee", "#67e8f9", "#a5f3fc", "#cffafe"],
     surface: "#0f1a2c", onbrand: "#082f49",
@@ -33,7 +33,7 @@ export const THEMES: Record<ThemeId, Theme> = {
   },
   lagune: {
     id: "lagune", name: "Lagune", desc: "Clair, bleu → sarcelle", dark: false,
-    fontHead: "Inter", fontBody: "Inter",
+    fontHead: "Sora", fontBody: "DM Sans",
     slate: SLATE, brand: SKY, surface: "#ffffff", onbrand: "#ffffff",
     hero: "linear-gradient(135deg,#075985 0%,#0369a1 45%,#0d9488 100%)",
     logo: { bg: ["#0369a1", "#14b8a6"], stroke: ["#ffffff", "#ccfbf1", "#99f6e4"] },
@@ -42,7 +42,7 @@ export const THEMES: Record<ThemeId, Theme> = {
   },
   estuaire: {
     id: "estuaire", name: "Estuaire", desc: "Marine & sable, éditorial", dark: false,
-    fontHead: "Fraunces", fontBody: "Inter",
+    fontHead: "Sora", fontBody: "DM Sans",
     slate: ["#faf8f4", "#f3efe7", "#e7e1d6", "#d6cdbd", "#a39a8a", "#6b6558", "#4f4a40", "#3a362e", "#1f2a3a", "#0c2340"],
     brand: ["#fbf1e3", "#f5e3c8", "#b8c6dc", "#c9954a", "#5a77a3", "#2f5080", "#0c2340", "#0c2340", "#0a1c33", "#071426"],
     surface: "#ffffff", onbrand: "#f5d0a0",
@@ -53,7 +53,7 @@ export const THEMES: Record<ThemeId, Theme> = {
   },
   foret: {
     id: "foret", name: "Forêt & rivière", desc: "Vert sapin, calme", dark: false,
-    fontHead: "Inter", fontBody: "Inter",
+    fontHead: "Sora", fontBody: "DM Sans",
     slate: ["#f6faf8", "#eef5f1", "#dcebe4", "#c3d8ce", "#94a3b8", "#64748b", "#475569", "#334155", "#1e3a32", "#052e24"],
     brand: ["#ecfdf5", "#d1fae5", "#a7f3d0", "#6ee7b7", "#34d399", "#10b981", "#047857", "#065f46", "#064e3b", "#022c22"],
     surface: "#ffffff", onbrand: "#ffffff",
@@ -64,7 +64,7 @@ export const THEMES: Record<ThemeId, Theme> = {
   },
   glacier: {
     id: "glacier", name: "Glacier", desc: "Très clair, minimaliste", dark: false,
-    fontHead: "Plus Jakarta Sans", fontBody: "Plus Jakarta Sans",
+    fontHead: "Sora", fontBody: "DM Sans",
     slate: ["#f8fbff", "#f0f6fc", "#e0f2fe", "#cfe3f3", "#94a3b8", "#64748b", "#475569", "#334155", "#1e293b", "#0c1a2b"],
     brand: ["#f0f9ff", "#e0f2fe", "#bae6fd", "#7dd3fc", "#38bdf8", "#0ea5e9", "#0ea5e9", "#0369a1", "#075985", "#0c4a6e"],
     surface: "#ffffff", onbrand: "#ffffff",
@@ -97,6 +97,7 @@ function apply(t: Theme) {
   t.brand.forEach((c, i) => root.style.setProperty(`--brand-${STEPS[i]}`, rgb(c)));
   root.style.setProperty("--surface", rgb(t.surface));
   root.style.setProperty("--onbrand", rgb(t.onbrand));
+  root.style.setProperty("--hero", t.hero);
   root.style.setProperty("--font-head", `"${t.fontHead}", "Inter", system-ui, sans-serif`);
   root.style.setProperty("--font-body", `"${t.fontBody}", "Inter", system-ui, sans-serif`);
   root.dataset.da = t.id;

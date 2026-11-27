@@ -47,7 +47,7 @@ function ExamCard({ exam }: { exam: Exam }) {
   });
   const urgent = exam.days_left <= 2;
   return (
-    <Card className="flex flex-col gap-3 p-4">
+    <Card accent className="flex flex-col gap-3 p-4">
       <div className="flex items-start gap-3">
         <div className={clsx("flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl text-sm font-bold text-white",
           urgent && "ring-2 ring-rose-300")} style={{ background: TEAL }}>

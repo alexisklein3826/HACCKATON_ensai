@@ -9,8 +9,9 @@
   --brand-50: 14 58 82; --brand-100: 16 74 102; --brand-200: 21 94 117; --brand-300: 14 116 144; --brand-400: 6 182 212;
   --brand-500: 34 211 238; --brand-600: 34 211 238; --brand-700: 103 232 249; --brand-800: 165 243 252; --brand-900: 207 250 254;
   --surface: 15 26 44; --onbrand: 8 47 73;
-  --font-head: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
-  --font-body: "Inter", system-ui, sans-serif;
+  --font-head: "Sora", "Inter", system-ui, sans-serif;
+  --font-body: "DM Sans", "Inter", system-ui, sans-serif;
+  --hero: linear-gradient(135deg, #061a2e 0%, #0b2e47 50%, #0e4a63 100%);
   color-scheme: dark;
 }
 
@@ -27,7 +28,7 @@
 
 @layer components {
   .input {
-    @apply w-full rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm text-slate-800 shadow-sm outline-none transition
+    @apply w-full rounded-xl border border-slate-300 bg-surface px-3 py-2 text-sm text-slate-800 shadow-sm outline-none transition
       placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20;
   }
   .label {
@@ -37,6 +38,9 @@
 
 /* Mode sombre : teintes d'état lisibles sur fond nuit */
 [data-mode="dark"] .bg-amber-50 { background-color: rgb(245 158 11 / 0.12); }
+[data-mode="dark"] .bg-teal-50 { background-color: rgb(20 184 166 / 0.12); }
+[data-mode="dark"] .hover\:bg-teal-100:hover { background-color: rgb(20 184 166 / 0.2); }
+[data-mode="dark"] .text-teal-800 { color: #5eead4; }
 [data-mode="dark"] .bg-rose-50, [data-mode="dark"] .hover\:bg-rose-50:hover { background-color: rgb(244 63 94 / 0.14); }
 [data-mode="dark"] .bg-emerald-50 { background-color: rgb(16 185 129 / 0.12); }
 [data-mode="dark"] .bg-blue-50 { background-color: rgb(59 130 246 / 0.14); }
@@ -105,4 +109,21 @@
   .shadow-card { box-shadow: none !important; }
   .report .break-inside-avoid { break-inside: avoid; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+/* Bandeau « rivière » des pages : pleine largeur, dégradé du thème, vagues à la couleur du fond */
+.cf-hero { margin-inline: calc(50% - 50vw); padding-inline: calc(50vw - 50%); background: var(--hero); }
+.cf-hero::before { /* reflets */
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(60% 120% at 85% 0%, rgb(255 255 255 / 0.14), transparent 60%),
+              radial-gradient(40% 80% at 10% 100%, rgb(255 255 255 / 0.08), transparent 70%);
+}
+.cf-hero .cf-wave { position: absolute; left: 0; bottom: -1px; width: 100%; height: 44px; fill: rgb(var(--slate-50)); }
+.cf-hero-actions button { box-shadow: 0 0 0 1px rgb(255 255 255 / 0.28); }
+.cf-chip { display: inline-flex; align-items: center; gap: 0.35rem; border-radius: 9999px; padding: 0.25rem 0.75rem;
+  font-size: 0.75rem; font-weight: 600; color: #fff; background: rgb(255 255 255 / 0.16); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22); }
+@media print {
+  .cf-hero { background: none !important; color: #000 !important; margin-inline: 0; padding-inline: 0; padding-bottom: 0.5rem; }
+  .cf-hero::before, .cf-hero .cf-wave { display: none; }
+  .cf-hero .cf-hero-sub { color: #444 !important; }
 }

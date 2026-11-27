@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
-import { ArrowLeft, CheckCircle2, Clock, Gauge, MessageCircle, Printer, Vote } from "lucide-react";
+import { CheckCircle2, Clock, Gauge, MessageCircle, Printer, Vote } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { reportApi } from "../api";
@@ -36,10 +36,8 @@ export default function ProjectReport() {
 
   return (
     <div className="report">
-      <Link to={`/projets/${projectId}`} className="mb-3 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800 print:hidden">
-        <ArrowLeft className="h-4 w-4" /> {r.title}
-      </Link>
       <PageHeader
+        back={{ to: `/projets/${projectId}`, label: r.title }}
         title={t("report_title", { title: r.title })}
         subtitle={t("report_sub", { deadline: fmtDate(r.deadline), date: fmtDate(r.generated_at) })}
         actions={<Button className="print:hidden" onClick={() => window.print()}><Printer className="h-4 w-4" /> {t("report_print")}</Button>}

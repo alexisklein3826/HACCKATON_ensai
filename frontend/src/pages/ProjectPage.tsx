@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { AlertTriangle, ArrowLeft, ChevronLeft, ChevronRight, Clock, FileBarChart, MessageCircle, MessagesSquare, Trash2 } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight, Clock, FileBarChart, MessageCircle, MessagesSquare, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -130,17 +130,15 @@ export default function ProjectPage() {
 
   return (
     <>
-      <Link to={`/groupes/${group.id}`} className="mb-3 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800">
-        <ArrowLeft className="h-4 w-4" /> {group.name}
-      </Link>
       <PageHeader
+        back={{ to: `/groupes/${group.id}`, label: group.name }}
         title={project.title}
         subtitle={`${ty.emoji} ${t("project_sub", { type: t(ty.label), date: fmtDate(project.deadline), left })}`}
         actions={<>
           {project.status !== "draft" && (
             <Button variant="secondary" onClick={() => navigate(`/projets/${project.id}/bilan`)}><FileBarChart className="h-4 w-4" /> {t("report_btn")}</Button>
           )}
-          {canDelete && <Button variant="ghost" className="text-rose-600 hover:bg-rose-50" onClick={() => setConfirmDelete(true)}><Trash2 className="h-4 w-4" /> {t("delete")}</Button>}
+          {canDelete && <Button variant="secondary" className="text-rose-600" onClick={() => setConfirmDelete(true)}><Trash2 className="h-4 w-4" /> {t("delete")}</Button>}
         </>}
       />
 
@@ -150,7 +148,7 @@ export default function ProjectPage() {
 
       {project.status !== "draft" && health && w && (
         <div className="mb-8 grid gap-4 lg:grid-cols-2">
-          <Card className="p-5">
+          <Card accent className="p-5">
             <div className="flex items-center gap-3">
               <p className="text-sm font-semibold text-slate-500">{t("schedule_title")}</p>
               <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ${w.tone}`}>
@@ -160,7 +158,7 @@ export default function ProjectPage() {
             <div className="mt-2"><ScheduleGauge health={health} /></div>
           </Card>
 
-          <Card className="p-5">
+          <Card accent className="p-5">
             <p className="text-sm font-semibold text-slate-500">{t("equity_title")}</p>
             <div className="mt-2 h-48">
               <ResponsiveContainer width="100%" height="100%">

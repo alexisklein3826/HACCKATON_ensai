@@ -7,7 +7,8 @@ import { toast } from "sonner";
 import { api, examApi, personalApi, surveyApi, type CalEvent, type PersonalTask } from "../api";
 import { useAuth } from "../auth";
 import { RsvpButtons } from "../components/MeetingRsvp";
-import { AvatarStack, Card, EmptyState, ErrorState, MoreButton, Spinner } from "../components/ui";
+import { AvatarStack, Card, EmptyState, ErrorState, MoreButton, PageHeader, Spinner } from "../components/ui";
+import { abbreviate } from "../lib/agenda";
 import { useI18n } from "../i18n";
 import { colorOf, labelOf } from "../lib/agenda";
 import { PERSO, PRIORITY } from "../lib/constants";
@@ -22,7 +23,7 @@ function EventRow({ e }: { e: CalEvent }) {
       </span>
       <span className="h-8 w-1 shrink-0 rounded-full" style={{ backgroundColor: colorOf(e) }} />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium text-slate-800">{labelOf(e)}</p>
+        <p className="truncate text-sm font-medium text-slate-800" title={e.title}>{e.kind === "tache" ? e.title.split(" · ")[0] : labelOf(e)}</p>
         {e.location && <p className="truncate text-xs text-slate-500">{e.location}</p>}
       </div>
     </div>
@@ -97,6 +98,7 @@ export default function Dashboard() {
     .filter((e) => sameDay(new Date(e.start), selectedDay));
   const next = upcoming.filter((e) => e.kind === "tache" || e.kind === "reunion").filter((e) => !sameDay(new Date(e.start), now)).slice(0, 10);
   const firstName = user?.display_name.split(" ")[0] ?? "";
+  const coursesToday = (events ?? []).filter((e) => e.kind === "cours" && sameDay(new Date(e.start), now)).length;
 
   // Travail personnel : à faire triées par échéance (retards d'abord), priorité en départage
   const { data: pending = [] } = useQuery({ queryKey: ["pending"], queryFn: surveyApi.pending });
@@ -106,12 +108,23 @@ export default function Dashboard() {
 
   return (
     <>
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-          {t(now.getHours() < 18 ? "hello_day" : "hello_evening", { name: firstName })}
-        </h1>
-        <p className="mt-1 text-sm capitalize text-slate-500">{fmtDayLong(now)}</p>
-      </div>
+      <PageHeader
+        title={t(now.getHours() < 18 ? "hello_day" : "hello_evening", { name: firstName })}
+        subtitle={<>
+          <span className="capitalize">{fmtDayLong(now)}</span>
+          <span className="mt-3 flex flex-wrap gap-2">
+            <Link to="/agenda" className="cf-chip">
+              {coursesToday ? t("hero_courses", { n: coursesToday }) : t("hero_no_courses")}
+            </Link>
+            {invitations.length > 0 && <span className="cf-chip">{t("hero_invites", { n: invitations.length })}</span>}
+            {exams[0] && (
+              <Link to="/travail" className="cf-chip">
+                {t("hero_exam", { subject: abbreviate(exams[0].subject, 22), n: exams[0].days_left })}
+              </Link>
+            )}
+          </span>
+        </>}
+      />
 
       {invitations.length > 0 && (
         <Card className="mb-3 p-4">
@@ -152,7 +165,7 @@ export default function Dashboard() {
       })()}
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card className="p-5">
+        <Card accent className="p-5">
           <div className="mb-2 flex items-center justify-between">
             <h2 className="font-semibold capitalize text-slate-800">
               {dayOffset === 0 ? t("today") : dayOffset === 1 ? t("due_tomorrow") : fmtDayLong(selectedDay)}
@@ -177,7 +190,7 @@ export default function Dashboard() {
           ) : <p className="py-8 text-center text-sm text-slate-500">{dayOffset === 0 ? t("today_empty") : t("day_empty")}</p>}
         </Card>
 
-        <Card className="p-5">
+        <Card accent className="p-5">
           <h2 className="mb-2 font-semibold text-slate-800">{t("upcoming_title")}</h2>
           {isLoading ? <Spinner /> : next.length ? (
             <div>
@@ -197,7 +210,7 @@ export default function Dashboard() {
       </div>
 
       {/* Travail personnel */}
-      <Card className="mt-6 p-5">
+      <Card accent className="mt-6 p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 font-semibold text-slate-800">
             <ListChecks className="h-4 w-4" style={{ color: PERSO.color }} /> {t("personal_section")}

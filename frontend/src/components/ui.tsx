@@ -1,5 +1,6 @@
 import clsx from "clsx";
-import { AlertTriangle, ChevronDown, Loader2, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ChevronDown, Loader2, X } from "lucide-react";
+import { Link } from "react-router-dom";
 import { useI18n } from "../i18n";
 import { useEffect, type ButtonHTMLAttributes, type ReactNode } from "react";
 import type { User } from "../api";
@@ -20,8 +21,8 @@ export function Button({
       {...props}
       disabled={disabled || loading}
       className={clsx(
-        "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition disabled:cursor-not-allowed disabled:opacity-50",
-        size === "sm" ? "px-2.5 py-1.5 text-xs" : "px-4 py-2 text-sm",
+        "inline-flex items-center justify-center gap-2 rounded-full font-semibold transition disabled:cursor-not-allowed disabled:opacity-50",
+        size === "sm" ? "px-3 py-1.5 text-xs" : "px-4 py-2 text-sm",
         VARIANTS[variant], className,
       )}
     >
@@ -31,19 +32,36 @@ export function Button({
   );
 }
 
-export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={clsx("rounded-xl border border-slate-200 bg-surface shadow-card", className)}>{children}</div>;
+export function Card({ className, children, accent }: { className?: string; children: ReactNode; accent?: boolean }) {
+  return (
+    <div className={clsx("rounded-2xl border border-slate-200/70 bg-surface shadow-card",
+      accent && "border-t-[3px] border-t-brand-500", className)}>{children}</div>
+  );
 }
 
-export function PageHeader({ title, subtitle, actions }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode }) {
+/** Bandeau de page « rivière » : dégradé du thème, titre, actions, vague en bas */
+export function PageHeader({ title, subtitle, actions, back }: {
+  title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; back?: { to: string; label: string };
+}) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
+    <header className="cf-hero relative -mt-5 mb-6 overflow-hidden pb-14 pt-6 text-white md:-mt-8 md:pb-16 md:pt-9">
+      <div className="relative z-10 flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          {back && (
+            <Link to={back.to} className="mb-2 inline-flex max-w-full items-center gap-1 text-sm text-white/75 hover:text-white print:hidden">
+              <ArrowLeft className="h-4 w-4 shrink-0" /> <span className="truncate">{back.label}</span>
+            </Link>
+          )}
+          <h1 className="font-head text-2xl font-bold tracking-tight md:text-3xl">{title}</h1>
+          {subtitle && <div className="cf-hero-sub mt-1.5 text-sm text-white/80">{subtitle}</div>}
+        </div>
+        {actions && <div className="cf-hero-actions flex flex-wrap gap-2">{actions}</div>}
       </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
-    </div>
+      <svg className="cf-wave" viewBox="0 0 1440 64" preserveAspectRatio="none" aria-hidden>
+        <path d="M0 38C180 14 360 10 540 26S900 58 1080 44 1320 14 1440 22V64H0Z" opacity="0.4" />
+        <path d="M0 46C240 30 420 28 620 40S980 62 1180 50 1380 34 1440 38V64H0Z" />
+      </svg>
+    </header>
   );
 }
 
