@@ -1,0 +1,2 @@
+# Journal append-only : git fusionne les ajouts des deux côtés sans conflit
+docs/DECISIONS.md merge=union

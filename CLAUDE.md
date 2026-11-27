@@ -27,5 +27,13 @@
 - `data/` — données (raw non versionné)
 - `docs/` — notes, pitch
 
-## Décisions & état d'avancement
-_(mettre à jour ici en 1 ligne par décision, pour éviter de réexpliquer le contexte)_
+## Équipe (3 codeurs, chacun avec Claude Code)
+- alexisklein3826, mamariuss, remiprtz (Rémi Pratz)
+
+## Mémoire partagée (à suivre par Claude)
+Ce fichier change rarement (stable = pas de conflits). La mémoire vivante est dans `docs/` :
+- `docs/DECISIONS.md` — journal des décisions. **Ajouter en fin de fichier uniquement**, 1 ligne : `- AAAA-MM-JJ HH:MM [pseudo] décision — raison`. Ne jamais modifier/supprimer une ligne existante (fusion git automatique `merge=union`).
+- `docs/avancement/<pseudo>.md` — avancement de chaque codeur. **Ne modifier que son propre fichier.**
+- Début de session : lire `docs/DECISIONS.md` + les fichiers d'avancement (courts) avant de proposer quoi que ce soit ; ne pas re-débattre une décision déjà actée.
+- Fin de tâche : mettre à jour son fichier d'avancement (fait / en cours / bloqué / prochaine étape, 5 lignes max) et ajouter les décisions prises, puis commit + `git pull --rebase` + push.
+- Garder ces fichiers courts : résumer, pas de détails de code.
