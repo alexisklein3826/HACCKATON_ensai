@@ -247,7 +247,7 @@ export default function Agenda() {
           }}
           height={mobile ? "auto" : "74vh"}
           slotMinTime="07:30:00"
-          slotMaxTime="21:30:00"
+          slotMaxTime="26:00:00" /* jusqu'à 2 h du matin (créneaux après minuit = colonne de la veille) */
           allDaySlot={false}
           businessHours={businessHours}
           scrollTime={profile?.exists ? hhmm(profile.wake_week, 60) + ":00" : "08:00:00"}
@@ -261,7 +261,7 @@ export default function Agenda() {
           eventClassNames={(arg) => (arg.event.display === "background" ? []
             : arg.event.extendedProps.ev?.rsvp === "pending" ? ["cf-event", "cf-pending"] : ["cf-event"])}
           datesSet={(arg) => {
-            setRange({ start: toLocalISO(arg.start), end: toLocalISO(arg.end) });
+            setRange({ start: toLocalISO(arg.start), end: toLocalISO(new Date(arg.end.getTime() + 2 * 3_600_000)) }); // + nuit jusqu'à 2 h
             setTitle(arg.view.title);
             setView(arg.view.type);
             // Semaine sur mobile : on fait défiler jusqu'au jour courant (ou lundi)
