@@ -43,6 +43,10 @@ def test_group_slots_meeting_project_files(client):
     assert client.get(f"/api/groups/{g['id']}", headers=b["h"]).status_code == 403
     g = client.post("/api/groups/join", headers=b["h"], json={"invite_code": g["invite_code"].lower()}).json()
     assert len(g["members"]) == 2
+    # codes sans caractères ambigus, et recopie approximative tolérée (I↔1, O↔0, espaces…)
+    from app.routers.groups import CODE_ALPHABET, _canon
+    assert all(c in CODE_ALPHABET for c in g["invite_code"])
+    assert _canon("8IU8G1") == _canon("81V8 61") and _canon("7ISYBD") == _canon("7l5Y80")
 
     # créneaux communs : hugo occupé 10h-12h
     day = (datetime.now() + timedelta(days=3)).replace(hour=0, minute=0, second=0, microsecond=0)

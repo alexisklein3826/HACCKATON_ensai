@@ -1,5 +1,4 @@
 import secrets
-import string
 import uuid
 from datetime import datetime, time, timedelta
 
@@ -17,8 +16,19 @@ router = APIRouter(prefix="/groups", tags=["groupes"])
 MAX_SLOTS = 40
 
 
+# Codes d'invitation sans caractères ambigus à recopier (0/O/Q, 1/I/L, 5/S, 8/B, 2/Z, U/V)
+CODE_ALPHABET = "ACEFHJKMNPRWXY34679"
+_LOOKALIKE = str.maketrans({"O": "0", "Q": "0", "D": "0", "I": "1", "L": "1", "S": "5",
+                            "B": "8", "Z": "2", "U": "V", "G": "6"})
+
+
+def _canon(code: str) -> str:
+    """Forme canonique tolérante aux confusions de lecture (I↔1, O↔0, S↔5…), sans espaces ni tirets."""
+    return "".join(ch for ch in code.upper() if ch.isalnum()).translate(_LOOKALIKE)
+
+
 def _code(session: Session) -> str:
-    alphabet = string.ascii_uppercase + string.digits
+    alphabet = CODE_ALPHABET
     while True:
         code = "".join(secrets.choice(alphabet) for _ in range(6))
         if not session.exec(select(Group).where(Group.invite_code == code)).first():
@@ -54,7 +64,12 @@ def create_group(data: GroupIn, session: SessionDep, user: CurrentUser):
 
 @router.post("/join", response_model=GroupRead)
 def join_group(data: JoinIn, session: SessionDep, user: CurrentUser):
-    g = session.exec(select(Group).where(Group.invite_code == data.invite_code.strip().upper())).first()
+    typed = "".join(ch for ch in data.invite_code.upper() if ch.isalnum())
+    g = session.exec(select(Group).where(Group.invite_code == typed)).first()
+    if g is None:  # tolère I/1, O/0, S/5… (anciens codes ou recopie approximative)
+        canon = _canon(typed)
+        matches = [x for x in session.exec(select(Group)).all() if _canon(x.invite_code) == canon]
+        g = matches[0] if len(matches) == 1 else None
     if g is None:
         raise HTTPException(404, "Code d'invitation invalide")
     if session.get(Membership, (user.id, g.id)) is None:
