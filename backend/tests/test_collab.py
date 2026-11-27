@@ -77,3 +77,29 @@ def test_polls(client):
     # suppression du projet : sondages, commentaires et co-équipiers partent avec
     client.post(f"/api/tasks/{p['tasks'][0]['id']}/comments", headers=a["h"], json={"body": "ok"})
     assert client.delete(f"/api/projects/{p['id']}", headers=a["h"]).status_code == 204
+
+
+def test_task_for_two_from_the_start(client):
+    a, b, c, g, p = _project(client)
+    pid = p["id"]
+    # nouvelle tâche créée directement à deux via le rétroplanning d'un autre brouillon
+    deadline = (datetime.now() + timedelta(days=10)).isoformat()
+    d = client.post(f"/api/groups/{g['id']}/projects", headers=a["h"],
+                    json={"title": "Oral", "deadline": deadline, "type": "oral", "status": "draft"}).json()
+    for who in (a, b, c):
+        client.put(f"/api/projects/{d['id']}/answer", headers=who["h"], json={})
+    prev = client.post(f"/api/groups/{g['id']}/projects/assign", headers=a["h"], json={"deadline": deadline, "project_id": d["id"],
+                       "tasks": [{"title": "Slides", "est_hours": 4, "members": [b["user"]["id"], c["user"]["id"]]}]}).json()
+    t = prev["tasks"][0]
+    assert t["assignee_id"] == b["user"]["id"] and t["members"] == [c["user"]["id"]]
+    out = client.post(f"/api/projects/{d['id']}/plan", headers=a["h"], json={"tasks": prev["tasks"]}).json()
+    task = out["tasks"][0]
+    assert task["assignee_id"] == b["user"]["id"] and task["members"] == [c["user"]["id"]]
+    assert sum(1 for e in client.get("/api/events", headers=c["h"]).json() if e["task_id"] == task["id"]) >= 1
+    # changer directement les personnes d'une tâche existante (kanban)
+    tid = p["tasks"][0]["id"]
+    r = client.put(f"/api/tasks/{tid}/people", headers=a["h"], json={"user_ids": [c["user"]["id"], a["user"]["id"]]}).json()
+    assert r["assignee_id"] == c["user"]["id"] and r["members"] == [a["user"]["id"]]
+    assert any(n["kind"] == "task_added" for n in client.get("/api/notifications", headers=c["h"]).json()["items"])
+    assert client.put(f"/api/tasks/{tid}/people", headers=a["h"], json={"user_ids": [999]}).status_code == 422
+    assert pid

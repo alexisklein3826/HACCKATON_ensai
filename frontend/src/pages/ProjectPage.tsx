@@ -5,9 +5,10 @@ import { useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
-import { api, type Alert, type Group, type Task, type TaskStatus } from "../api";
+import { api, collabApi, type Alert, type Group, type Task, type TaskStatus } from "../api";
 import PollsPanel from "../components/PollsPanel";
 import ProjectSurveyPanel from "../components/ProjectSurveyPanel";
+import PeoplePicker from "../components/PeoplePicker";
 import TaskModal from "../components/TaskModal";
 import ScheduleGauge from "../components/ScheduleGauge";
 import { useAuth } from "../auth";
@@ -19,13 +20,14 @@ import { useTheme } from "../theme";
 
 const ORDER: TaskStatus[] = ["todo", "doing", "done"];
 
-function TaskCard({ task, group, onChange, onOpen }: {
+function TaskCard({ task, group, onChange, onOpen, onPeople }: {
   task: Task; group: Group; onChange: (patch: { status?: TaskStatus; assignee_id?: number | null }) => void; onOpen: () => void;
+  onPeople: (ids: number[]) => void;
 }) {
   const { t } = useI18n();
   const idx = ORDER.indexOf(task.status);
   const late = task.status !== "done" && new Date(task.due) < new Date();
-  const assignee = group.members.find((m) => m.id === task.assignee_id);
+  const people = [task.assignee_id, ...(task.members ?? [])].filter((x): x is number => x != null);
   return (
     <Card className={clsx("p-3", late && "border-rose-200 bg-rose-50/40")}>
       <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{task.phase}</p>
@@ -38,18 +40,10 @@ function TaskCard({ task, group, onChange, onOpen }: {
           <MessageCircle className="h-3.5 w-3.5" />{task.comments_count ? <span className="font-semibold">{task.comments_count}</span> : null}
         </button>
       </div>
-      {!!task.members?.length && (
-        <div className="mt-2 flex items-center gap-1.5 text-[11px] text-slate-500">
-          <AvatarStack users={group.members.filter((m) => task.members!.includes(m.id))} max={3} />
-        </div>
-      )}
       <div className="mt-3 flex items-center gap-2">
-        {assignee ? <Avatar user={assignee} size={6} /> : <span className="h-6 w-6 rounded-full bg-slate-200" />}
-        <select className="input flex-1 py-1 text-xs" value={task.assignee_id ?? ""} aria-label={t("responsible")}
-          onChange={(e) => onChange({ assignee_id: e.target.value ? Number(e.target.value) : null })}>
-          <option value="">{t("nobody")}</option>
-          {group.members.map((m) => <option key={m.id} value={m.id}>{m.display_name}</option>)}
-        </select>
+        <div className="flex-1" title={t("people_pick")}>
+          <PeoplePicker members={group.members} value={people} onChange={onPeople} />
+        </div>
         <div className="flex">
           <button disabled={idx === 0} onClick={() => onChange({ status: ORDER[idx - 1] })} title={t("move_back")}
             className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30"><ChevronLeft className="h-4 w-4" /></button>
@@ -93,6 +87,16 @@ export default function ProjectPage() {
     onError: (e) => toast.error(tErr(e)),
   });
 
+  const people = useMutation({
+    mutationFn: ({ id, ids }: { id: number; ids: number[] }) => collabApi.setPeople(id, ids),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["project", projectId] });
+      qc.invalidateQueries({ queryKey: ["health", projectId] });
+      qc.invalidateQueries({ queryKey: ["events"] });
+      toast.success(t("task_reassigned"));
+    },
+    onError: (e) => toast.error(tErr(e)),
+  });
   const remove = useMutation({
     mutationFn: () => api.projects.remove(projectId),
     onSuccess: () => {
@@ -180,7 +184,7 @@ export default function ProjectPage() {
               <div className="space-y-2">
                 {col.map((task) => (
                   <TaskCard key={task.id} task={task} group={group} onChange={(patch) => update.mutate({ id: task.id, patch })}
-                    onOpen={() => openTask(task.id)} />
+                    onOpen={() => openTask(task.id)} onPeople={(ids) => people.mutate({ id: task.id, ids })} />
                 ))}
                 {!col.length && <p className="py-6 text-center text-xs text-slate-400">{t("empty_col")}</p>}
               </div>

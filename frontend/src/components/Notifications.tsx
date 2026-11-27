@@ -20,6 +20,7 @@ const KIND: Record<NotificationKind, { icon: typeof Bell; label: Key }> = {
   task_mention: { icon: AtSign, label: "notif_task_mention" },
   task_comment: { icon: MessageCircle, label: "notif_task_comment" },
   task_join: { icon: UserPlus, label: "notif_task_join" },
+  task_added: { icon: UserPlus, label: "notif_task_added" },
   poll: { icon: BarChart3, label: "notif_poll" },
 };
 

@@ -213,7 +213,7 @@ export type Team = {
 };
 export type PendingSurvey = { project_id: number; project_title: string; group_id: number; group_name: string; status: string };
 export type TaskDraft = {
-  title: string; phase?: string; skill?: Skill | null; est_hours: number; assignee_id?: number | null;
+  title: string; phase?: string; skill?: Skill | null; est_hours: number; assignee_id?: number | null; members?: number[];
   start?: string | null; due?: string | null; order?: number;
 };
 export type Reason = { k: "wanted" | "stars" | "likes" | "role" | "load"; skill?: Skill; n?: number };
@@ -250,7 +250,7 @@ export type ChatMessage = {
   deleted: boolean; pinned: boolean; pinned_by: string | null;
   reply_to: { id: number; author: string; excerpt: string } | null; mentions_me: boolean;
 };
-export type NotificationKind = "mention" | "reply" | "pin" | "channel" | "meeting" | "task_mention" | "task_comment" | "task_join" | "poll";
+export type NotificationKind = "mention" | "reply" | "pin" | "channel" | "meeting" | "task_mention" | "task_comment" | "task_join" | "task_added" | "poll";
 export type AppNotification = {
   id: number; kind: NotificationKind; actor: User | null; project_id: number | null; project_title: string | null; group_id: number | null;
   channel_id: number | null; channel_name: string | null; message_id: number | null; excerpt: string;
@@ -295,6 +295,7 @@ export const collabApi = {
   deleteComment: (id: number) => request<void>(`/comments/${id}`, { method: "DELETE" }),
   join: (taskId: number) => request<Task>(`/tasks/${taskId}/join`, { method: "POST" }),
   leave: (taskId: number) => request<Task>(`/tasks/${taskId}/join`, { method: "DELETE" }),
+  setPeople: (taskId: number, userIds: number[]) => request<Task>(`/tasks/${taskId}/people`, { method: "PUT", body: { user_ids: userIds } }),
   polls: (projectId: number) => request<Poll[]>(`/projects/${projectId}/polls`),
   createPoll: (projectId: number, p: { question: string; options: string[]; multiple: boolean }) =>
     request<Poll>(`/projects/${projectId}/polls`, { body: p }),

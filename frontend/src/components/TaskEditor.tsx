@@ -7,9 +7,10 @@ import { surveyApi, type Group, type Project, type Reason, type Skill, type Task
 import { useI18n } from "../i18n";
 import { fromInputs, toLocalISO } from "../lib/dates";
 import { SKILLS, reasonText, skillKey } from "../lib/survey";
+import PeoplePicker from "./PeoplePicker";
 import { Avatar, Button, Card } from "./ui";
 
-type Row = { uid: number; title: string; skill: Skill | null; est_hours: number; due: string; assignee_id: number | null; reasons?: Reason[] };
+type Row = { uid: number; title: string; skill: Skill | null; est_hours: number; due: string; people: number[]; reasons?: Reason[] };
 let nextUid = 1;
 
 /** Rétroplanning d'un projet brouillon : tâches à la main, suggestions et répartition (selon les questionnaires) facultatives */
@@ -27,14 +28,18 @@ export default function TaskEditor({ group, project }: { group: Group; project: 
   });
 
   const toDrafts = (): TaskDraft[] => rows.map((r, i) => ({
-    title: r.title.trim(), skill: r.skill, est_hours: r.est_hours, assignee_id: r.assignee_id,
+    title: r.title.trim(), skill: r.skill, est_hours: r.est_hours, assignee_id: r.people[0] ?? null, members: r.people.slice(1),
     due: r.due ? toLocalISO(fromInputs(r.due, "23:59")) : null, order: i,
   }));
 
   const assign = useMutation({
     mutationFn: () => surveyApi.assign(group.id, project.deadline, toDrafts(), project.id),
     onSuccess: (res) => {
-      setRows(rows.map((r, i) => ({ ...r, assignee_id: res.tasks[i].assignee_id ?? null, due: res.tasks[i].due.slice(0, 10), reasons: res.tasks[i].reasons })));
+      setRows(rows.map((r, i) => {
+        const x = res.tasks[i];
+        const people = [x.assignee_id, ...(x.members ?? [])].filter((v): v is number => v != null);
+        return { ...r, people, due: x.due.slice(0, 10), reasons: r.people.length ? r.reasons : x.reasons };
+      }));
       toast.success(t("pl_auto_done"));
     },
     onError: (e) => toast.error(tErr(e)),
@@ -51,14 +56,14 @@ export default function TaskEditor({ group, project }: { group: Group; project: 
 
   const load = useMemo(() => {
     const m = new Map(group.members.map((u) => [u.id, 0]));
-    rows.forEach((r) => r.assignee_id != null && m.set(r.assignee_id, (m.get(r.assignee_id) ?? 0) + r.est_hours));
+    rows.forEach((r) => r.people.forEach((id) => m.set(id, (m.get(id) ?? 0) + r.est_hours / r.people.length)));
     return m;
   }, [rows, group.members]);
   const maxLoad = Math.max(1, ...load.values());
   const totalHours = rows.reduce((s, r) => s + r.est_hours, 0);
 
   const update = (uid: number, patch: Partial<Row>) =>
-    setRows(rows.map((r) => (r.uid === uid ? { ...r, ...patch, reasons: patch.assignee_id !== undefined ? undefined : r.reasons } : r)));
+    setRows(rows.map((r) => (r.uid === uid ? { ...r, ...patch, reasons: patch.people !== undefined ? undefined : r.reasons } : r)));
   const move = (i: number, d: -1 | 1) => {
     const j = i + d;
     if (j < 0 || j >= rows.length) return;
@@ -67,7 +72,7 @@ export default function TaskEditor({ group, project }: { group: Group; project: 
     setRows(next);
   };
   const addRow = (r: Partial<Row> & { title: string }) =>
-    setRows((prev) => [...prev, { uid: nextUid++, skill: null, est_hours: 2, due: "", assignee_id: null, ...r }]);
+    setRows((prev) => [...prev, { uid: nextUid++, skill: null, est_hours: 2, due: "", people: [], ...r }]);
   const added = new Set(rows.map((r) => r.title));
 
   function submitNew(e: FormEvent) {
@@ -114,7 +119,6 @@ export default function TaskEditor({ group, project }: { group: Group; project: 
 
         <Card className="divide-y divide-slate-100">
           {rows.map((r, i) => {
-            const assignee = group.members.find((m) => m.id === r.assignee_id);
             return (
               <div key={r.uid} className="space-y-2 px-4 py-3">
                 <div className="flex items-center gap-2">
@@ -134,13 +138,8 @@ export default function TaskEditor({ group, project }: { group: Group; project: 
                   </label>
                   <input type="date" className="input py-1.5 text-xs" value={r.due} max={deadlineDate} title={t("pl_due")}
                     onChange={(e) => update(r.uid, { due: e.target.value })} />
-                  <div className="flex items-center gap-1.5">
-                    {assignee ? <Avatar user={assignee} size={6} /> : <span className="h-6 w-6 shrink-0 rounded-full bg-slate-200" />}
-                    <select className="input py-1.5 text-xs" value={r.assignee_id ?? ""} aria-label={t("pl_owner")}
-                      onChange={(e) => update(r.uid, { assignee_id: e.target.value ? Number(e.target.value) : null })}>
-                      <option value="">{t("nobody")}</option>
-                      {group.members.map((m) => <option key={m.id} value={m.id}>{m.display_name}</option>)}
-                    </select>
+                  <div className="flex items-center" title={t("people_pick")}>
+                    <PeoplePicker members={group.members} value={r.people} onChange={(ids) => update(r.uid, { people: ids })} />
                   </div>
                 </div>
                 {r.reasons && r.reasons.length > 0 && (

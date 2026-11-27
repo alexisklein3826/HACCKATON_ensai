@@ -8,7 +8,7 @@ from app.models import (Event, Notification, Poll, PollOption, PollVote, Project
 from app.routers.chat import _excerpt, _mentioned_ids
 from app.routers.projects import schedule_task, task_people, task_read
 from app.services.notify import dispatch
-from app.schemas import CommentIn, CommentOut, PollIn, PollOptionOut, PollOut, TaskRead, VoteIn
+from app.schemas import CommentIn, CommentOut, PeopleIn, PollIn, PollOptionOut, PollOut, TaskRead, VoteIn
 
 router = APIRouter(tags=["collaboration"])
 
@@ -25,6 +25,7 @@ def _task(session: Session, task_id: int, user: User) -> tuple[Task, Project]:
 PUSH_TITLE = {
     "task_mention": "{name} vous a mentionné sur une tâche", "task_comment": "{name} a commenté une de vos tâches",
     "task_join": "{name} vous rejoint sur une tâche", "poll": "{name} a lancé un sondage",
+    "task_added": "{name} vous a mis sur une tâche",
 }
 
 
@@ -110,6 +111,29 @@ def leave_task(task_id: int, session: SessionDep, user: CurrentUser):
             session.delete(nxt)
         session.add(t)
     session.flush()
+    schedule_task(session, t, p)
+    session.commit()
+    return task_read(session, t)
+
+
+@router.put("/tasks/{task_id}/people", response_model=TaskRead)
+def set_people(task_id: int, data: PeopleIn, session: SessionDep, user: CurrentUser):
+    """Choisir directement les personnes d'une tâche (1er = responsable). Les heures sont partagées
+    et replanifiées ; les nouvelles personnes sont prévenues."""
+    t, p = _task(session, task_id, user)
+    ids = list(dict.fromkeys(data.user_ids))
+    if any(uid not in {m.id for m in group_members(session, p.group_id)} for uid in ids):
+        raise HTTPException(422, "Assigné hors du groupe")
+    before = set(task_people(session, t))
+    for tm in session.exec(select(TaskMember).where(TaskMember.task_id == t.id)).all():
+        session.delete(tm)
+    session.flush()
+    t.assignee_id = ids[0] if ids else None
+    session.add(t)
+    for uid in ids[1:]:
+        session.add(TaskMember(task_id=t.id, user_id=uid))
+    session.flush()
+    _notify(session, set(ids) - before, "task_added", user, p, t.title, task_id=t.id)
     schedule_task(session, t, p)
     session.commit()
     return task_read(session, t)

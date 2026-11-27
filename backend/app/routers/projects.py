@@ -38,6 +38,13 @@ def task_people(session: Session, task: Task) -> list[int]:
     return ids
 
 
+def add_members(session: Session, task: Task, user_ids: list[int]) -> None:
+    for uid in dict.fromkeys(user_ids):
+        if uid != task.assignee_id and session.get(TaskMember, (task.id, uid)) is None:
+            session.add(TaskMember(task_id=task.id, user_id=uid))
+    session.flush()
+
+
 def task_read(session: Session, t: Task) -> TaskRead:
     members = [tm.user_id for tm in session.exec(select(TaskMember).where(TaskMember.task_id == t.id)).all()
                if tm.user_id != t.assignee_id]
@@ -115,7 +122,8 @@ def create_project(group_id: int, data: ProjectCreate, session: SessionDep, user
         raise HTTPException(409, "Tout le groupe doit d'abord répondre aux questionnaires")
     if data.status == "active" and not data.tasks:
         raise HTTPException(422, "Ajoutez au moins une tâche")
-    if any(t.assignee_id is not None and t.assignee_id not in member_ids for t in data.tasks):
+    if any((t.assignee_id is not None and t.assignee_id not in member_ids)
+           or any(x not in member_ids for x in t.members) for t in data.tasks):
         raise HTTPException(422, "Une tâche est assignée à un non-membre du groupe")
     project = Project(group_id=group_id, title=data.title, deadline=data.deadline, type=data.type,
                       status=data.status, created_by=user.id)
@@ -133,6 +141,7 @@ def create_project(group_id: int, data: ProjectCreate, session: SessionDep, user
                     est_hours=t["est_hours"], assignee_id=t.get("assignee_id"), start=t["start"], due=t["due"], order=i)
         session.add(task)
         session.flush()
+        add_members(session, task, t.get("members") or [])
         schedule_task(session, task, project)
     session.commit()
     session.refresh(project)
@@ -267,8 +276,9 @@ def assign_preview(group_id: int, data: AssignIn, session: SessionDep, user: Cur
                          data.deadline, buffer)
     load = {m.id: 0.0 for m in members}
     for t in tasks:
-        if t.get("assignee_id") in load:
-            load[t["assignee_id"]] += t["est_hours"]
+        people = [x for x in [t.get("assignee_id"), *(t.get("members") or [])] if x in load]
+        for x in people:
+            load[x] += t["est_hours"] / len(people)
     return AssignOut(tasks=tasks, load=[MemberLoad(user_id=m.id, display_name=m.display_name, hours=load[m.id]) for m in members],
                      buffer_days=1)
 
@@ -308,7 +318,8 @@ def plan_project_tasks(project_id: int, data: ProjectPlanIn, session: SessionDep
     members = group_members(session, p.group_id)
     require_ready(session, p, members)
     member_ids = {m.id for m in members}
-    if any(t.assignee_id is not None and t.assignee_id not in member_ids for t in data.tasks):
+    if any((t.assignee_id is not None and t.assignee_id not in member_ids)
+           or any(x not in member_ids for x in t.members) for t in data.tasks):
         raise HTTPException(422, "Une tâche est assignée à un non-membre du groupe")
     for old in session.exec(select(Task).where(Task.project_id == p.id)).all():
         for ev in session.exec(select(Event).where(Event.task_id == old.id)):
@@ -326,6 +337,8 @@ def plan_project_tasks(project_id: int, data: ProjectPlanIn, session: SessionDep
         task = Task(project_id=p.id, title=t["title"], phase=t.get("phase") or "", skill=t.get("skill"),
                     est_hours=t["est_hours"], assignee_id=t.get("assignee_id"), start=t["start"], due=t["due"], order=i)
         session.add(task)
+        session.flush()
+        add_members(session, task, t.get("members") or [])
         tasks.append(task)
     session.flush()
     for task in tasks:

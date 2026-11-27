@@ -223,6 +223,7 @@ class TaskDraft(BaseModel):
     skill: Optional[Skill] = None
     est_hours: float = Field(gt=0, le=200)
     assignee_id: Optional[int] = None
+    members: list[int] = []  # co-équipiers dès la création (tâche à plusieurs)
     start: Optional[datetime] = None
     due: Optional[datetime] = None
     order: int = 0
@@ -556,6 +557,10 @@ class NotifReadIn(BaseModel):
 
 
 # --- Commentaires de tâche, sondages ----------------------------------------------
+class PeopleIn(BaseModel):
+    user_ids: list[int] = []  # 1er = responsable, les suivants = co-équipiers
+
+
 class CommentIn(BaseModel):
     body: str = Field(min_length=1, max_length=2000)
 

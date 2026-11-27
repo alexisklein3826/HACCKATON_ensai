@@ -260,8 +260,11 @@ def assign_tasks(tasks: list[dict], members: list[MemberCtx], start: datetime, d
     if members:
         load = {m.id: 0.0 for m in members}
         for t in tasks:
-            if t.get("assignee_id") in load:
-                load[t["assignee_id"]] += t["est_hours"]
+            if t.get("assignee_id") is None and t.get("members"):  # personnes choisies sans responsable
+                t["assignee_id"], t["members"] = t["members"][0], t["members"][1:]
+            people = [x for x in [t.get("assignee_id"), *(t.get("members") or [])] if x in load]
+            for x in people:
+                load[x] += t["est_hours"] / len(people)
         for i in sorted(range(len(tasks)), key=lambda i: -tasks[i]["est_hours"]):
             t = tasks[i]
             if t.get("assignee_id") is not None:
