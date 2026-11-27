@@ -71,7 +71,7 @@ export default function Layout() {
       </aside>
 
       {/* Barre du haut (mobile) */}
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-surface/90 backdrop-blur md:hidden">
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-surface/90 pt-[env(safe-area-inset-top)] backdrop-blur md:hidden">
         <div className="flex items-center justify-between px-4 py-3">
           <div className="flex items-center gap-2 font-head font-bold text-slate-900">
             <Logo className="h-7 w-7" /> Confluence
@@ -80,16 +80,21 @@ export default function Layout() {
             {user && <Avatar user={user} size={6} />} <Settings className="h-5 w-5" />
           </Link>
         </div>
-        <nav className="flex gap-1 overflow-x-auto px-2 pb-2">
-          {NAV.map(({ to, label, icon: Icon, end }) => (
-            <NavLink key={to} to={to} end={end} className={linkCls}>
-              <Icon className="h-4 w-4" /> {label}
-            </NavLink>
-          ))}
-        </nav>
       </header>
 
-      <main className="min-w-0 flex-1 px-4 py-6 md:px-8 md:py-8">
+      {/* Barre d'onglets (mobile) */}
+      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-slate-200 bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+        {NAV.map(({ to, label, icon: Icon, end }) => (
+          <NavLink key={to} to={to} end={end}
+            className={({ isActive }) => clsx("flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium transition",
+              isActive ? "text-brand-600" : "text-slate-500")}>
+            <Icon className="h-5 w-5" />
+            <span className="max-w-full truncate px-1">{label}</span>
+          </NavLink>
+        ))}
+      </nav>
+
+      <main className="min-w-0 flex-1 px-4 pb-24 pt-5 md:px-8 md:py-8">
         <div className="mx-auto max-w-6xl">
           <Outlet />
         </div>
