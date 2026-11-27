@@ -5,7 +5,10 @@ export type CalEvent = {
   id: number; title: string; start: string; end: string; kind: EventKind;
   location: string | null; group_id: number | null; task_id: number | null;
   subject: string | null; slot_type: SlotType | null; color: string | null;
+  rsvp?: Rsvp | null; // réunions de groupe uniquement
 };
+export type Rsvp = "pending" | "accepted" | "declined";
+export type Attendee = { user_id: number; display_name: string; color: string; rsvp: Rsvp | null };
 export type SlotType = "cm" | "td" | "tp" | "perso" | "sport" | "groupe" | "reunion" | "autre";
 export type Group = { id: number; name: string; invite_code: string; created_by: number; members: User[] };
 export type Slot = { start: string; end: string; ideal?: boolean };
@@ -93,6 +96,8 @@ export const api = {
       request<CalEvent>("/events", { body: e }),
     update: (id: number, e: Partial<CalEvent>) => request<CalEvent>(`/events/${id}`, { method: "PATCH", body: e }),
     remove: (id: number) => request<void>(`/events/${id}`, { method: "DELETE" }),
+    rsvp: (id: number, status: "accepted" | "declined") => request<CalEvent>(`/events/${id}/rsvp`, { body: { status } }),
+    attendees: (id: number) => request<Attendee[]>(`/events/${id}/attendees`),
     importIcs: (file: File) => {
       const form = new FormData();
       form.append("file", file);

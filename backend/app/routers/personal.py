@@ -4,7 +4,7 @@ from fastapi import APIRouter, HTTPException
 from sqlmodel import Session, select
 
 from app.deps import CurrentUser, SessionDep
-from app.models import Event, PersonalTask, UserProfile
+from app.models import Event, PersonalTask, UserProfile, not_declined
 from app.schemas import EventRead, FocusIn, PersonalTaskIn, PersonalTaskRead, PersonalTaskUpdate
 from app.services.planner import place_sessions
 from app.services.prefs import awake, chrono_rank, preferred, prefs_of
@@ -73,7 +73,7 @@ def schedule_task(task_id: int, session: SessionDep, user: CurrentUser):
     if t.due <= start:
         raise HTTPException(409, "Aucun créneau libre avant l'échéance")
     busy = [(e.start, e.end) for e in session.exec(
-        select(Event).where(Event.owner_id == user.id, Event.end > start, Event.start < t.due))]
+        select(Event).where(Event.owner_id == user.id, Event.end > start, Event.start < t.due, not_declined()))]
     prefs = prefs_of(session.get(UserProfile, user.id))
     sessions = place_sessions(
         t.est_minutes / 60, start, t.due, busy,

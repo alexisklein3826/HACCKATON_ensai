@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { ArrowRight, Check, ClipboardList, ListChecks, Users } from "lucide-react";
+import { ArrowRight, Check, ClipboardList, ListChecks, Mail, Users } from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { api, personalApi, surveyApi, type CalEvent, type PersonalTask } from "../api";
 import { useAuth } from "../auth";
+import { RsvpButtons } from "../components/MeetingRsvp";
 import { AvatarStack, Card, EmptyState, Spinner } from "../components/ui";
 import { useI18n } from "../i18n";
 import { colorOf, labelOf } from "../lib/agenda";
@@ -66,6 +67,12 @@ export default function Dashboard() {
     queryFn: () => api.events.list(toLocalISO(today), toLocalISO(in7)),
   });
   const { data: groups } = useQuery({ queryKey: ["groups"], queryFn: api.groups.list });
+  // Réunions auxquelles je n'ai pas encore répondu (2 mois à venir)
+  const { data: invitations = [] } = useQuery({
+    queryKey: ["invitations"],
+    queryFn: async () => (await api.events.list(toLocalISO(new Date()), toLocalISO(addDays(today, 60))))
+      .filter((e) => e.kind === "reunion" && e.rsvp === "pending"),
+  });
   const { data: personal = [], isLoading: loadingPerso } = useQuery({ queryKey: ["personal"], queryFn: personalApi.list });
 
   const complete = useMutation({
@@ -94,6 +101,25 @@ export default function Dashboard() {
         </h1>
         <p className="mt-1 text-sm capitalize text-slate-500">{fmtDayLong(now)}</p>
       </div>
+
+      {invitations.length > 0 && (
+        <Card className="mb-3 p-4">
+          <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-800">
+            <Mail className="h-4 w-4 text-brand-600" /> {t("rsvp_invitations", { n: invitations.length })}
+          </p>
+          <div className="divide-y divide-slate-100">
+            {invitations.map((e) => (
+              <div key={e.id} className="flex flex-wrap items-center gap-3 py-2.5">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-slate-800">{e.title}</p>
+                  <p className="text-xs capitalize text-slate-500">{fmtDayLong(e.start)} · {fmtTime(e.start)} – {fmtTime(e.end)}</p>
+                </div>
+                <RsvpButtons e={e} size="sm" />
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
 
       {pending.map((p) => (
         <Card key={p.project_id} className="mb-3 flex flex-wrap items-center gap-3 border-brand-300 bg-brand-50 p-4">

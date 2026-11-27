@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException
 from sqlmodel import Session, select
 
 from app.deps import CurrentUser, SessionDep, group_members, require_member, user_read
-from app.models import Event, Group, Membership, UserProfile
+from app.models import Event, Group, Membership, UserProfile, not_declined
 from app.schemas import EventRead, GroupIn, GroupRead, JoinIn, MeetingIn, SlotOut, SlotQuery
 from app.services.prefs import awake, intersect, preferred, prefs_of
 from app.services.slots import free_in_windows
@@ -85,7 +85,7 @@ def common_slots(group_id: int, q: SlotQuery, session: SessionDep, user: Current
     busy = [
         (e.start, e.end)
         for e in session.exec(
-            select(Event).where(Event.owner_id.in_(member_ids), Event.end > q.start, Event.start < q.end)
+            select(Event).where(Event.owner_id.in_(member_ids), Event.end > q.start, Event.start < q.end, not_declined())
         )
     ]
     prefs = [prefs_of(session.get(UserProfile, mid)) for mid in member_ids]
@@ -123,7 +123,8 @@ def create_meeting(group_id: int, data: MeetingIn, session: SessionDep, user: Cu
     meeting_uid = f"meeting-{uuid.uuid4()}"
     events = [
         Event(owner_id=m.id, title=data.title, start=data.start, end=data.end, kind="reunion", slot_type="reunion",
-              location=data.location, group_id=group.id, uid=meeting_uid)
+              location=data.location, group_id=group.id, uid=meeting_uid,
+              rsvp="accepted" if m.id == user.id else "pending")
         for m in group_members(session, group_id)
     ]
     session.add_all(events)

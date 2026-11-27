@@ -24,7 +24,7 @@ def _migrate() -> None:
     if not DB_URL.startswith("sqlite"):
         return
     new_columns = {
-        "events": [("subject", "VARCHAR"), ("slot_type", "VARCHAR"), ("color", "VARCHAR")],
+        "events": [("subject", "VARCHAR"), ("slot_type", "VARCHAR"), ("color", "VARCHAR"), ("rsvp", "VARCHAR")],
         "projects": [("status", "VARCHAR DEFAULT 'active'"), ("created_by", "INTEGER")],
         "tasks": [("skill", "VARCHAR")],
     }

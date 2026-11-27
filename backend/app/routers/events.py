@@ -5,8 +5,8 @@ from fastapi import APIRouter, File, HTTPException, UploadFile
 from sqlmodel import Session, select
 
 from app.deps import CurrentUser, SessionDep
-from app.models import Event
-from app.schemas import EventIn, EventRead, EventUpdate, ImportResult
+from app.models import Event, User
+from app.schemas import Attendee, EventIn, EventRead, EventUpdate, ImportResult, RsvpIn
 from app.services.ics import INFO_COLOR, PALETTE, classify, parse_ics
 
 router = APIRouter(prefix="/events", tags=["agenda"])
@@ -155,6 +155,30 @@ def update_event(event_id: int, data: EventUpdate, session: SessionDep, user: Cu
 def delete_event(event_id: int, session: SessionDep, user: CurrentUser):
     session.delete(_own_event(session, event_id, user.id))
     session.commit()
+
+
+@router.post("/{event_id}/rsvp", response_model=EventRead)
+def rsvp_event(event_id: int, data: RsvpIn, session: SessionDep, user: CurrentUser):
+    """Accepter / refuser une réunion de groupe (sa propre copie de l'événement)."""
+    ev = _own_event(session, event_id, user.id)
+    if ev.kind != "reunion" or not ev.uid:
+        raise HTTPException(422, "Seules les réunions de groupe acceptent une réponse")
+    ev.rsvp = data.status
+    session.add(ev)
+    session.commit()
+    session.refresh(ev)
+    return ev
+
+
+@router.get("/{event_id}/attendees", response_model=list[Attendee])
+def meeting_attendees(event_id: int, session: SessionDep, user: CurrentUser):
+    """Réponses de chaque membre invité à la même réunion."""
+    ev = _own_event(session, event_id, user.id)
+    if not ev.uid or ev.kind != "reunion":
+        return []
+    rows = session.exec(select(Event, User).join(User, User.id == Event.owner_id)
+                        .where(Event.uid == ev.uid, Event.kind == "reunion")).all()
+    return [Attendee(user_id=u.id, display_name=u.display_name, color=u.color, rsvp=e.rsvp) for e, u in rows]
 
 
 @router.post("/import-ics", response_model=ImportResult)

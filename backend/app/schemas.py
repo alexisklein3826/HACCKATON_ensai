@@ -87,6 +87,18 @@ class EventRead(BaseModel):
     subject: Optional[str] = None
     slot_type: Optional[str] = None
     color: Optional[str] = None
+    rsvp: Optional[str] = None
+
+
+class RsvpIn(BaseModel):
+    status: Literal["accepted", "declined"]
+
+
+class Attendee(BaseModel):
+    user_id: int
+    display_name: str
+    color: str
+    rsvp: Optional[str]
 
 
 class ImportResult(BaseModel):

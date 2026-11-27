@@ -2,7 +2,7 @@
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import JSON, Column
+from sqlalchemy import JSON, Column, or_
 from sqlmodel import Field, SQLModel
 
 
@@ -73,6 +73,12 @@ class Event(SQLModel, table=True):
     subject: Optional[str] = None  # matière (extraite du .ics ou choisie)
     slot_type: Optional[str] = None  # cm | td | tp | perso | groupe | reunion | autre
     color: Optional[str] = None  # couleur de la matière (#rrggbb)
+    rsvp: Optional[str] = None  # réunions : pending | accepted | declined
+
+
+def not_declined():
+    """Filtre SQL : exclut les réunions refusées (elles ne bloquent pas l'agenda)."""
+    return or_(Event.rsvp.is_(None), Event.rsvp != "declined")
 
 
 class GroupFile(SQLModel, table=True):

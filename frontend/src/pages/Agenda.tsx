@@ -13,6 +13,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { api, surveyApi, type CalEvent, type SlotType } from "../api";
+import { MeetingRsvp } from "../components/MeetingRsvp";
 import { SlotBadge } from "../components/SlotBadge";
 import { Button, Card, Modal, PageHeader } from "../components/ui";
 import { useI18n, type Lang } from "../i18n";
@@ -113,7 +114,7 @@ export default function Agenda() {
 
   const activeTypes = FILTERS.find((f) => f.id === filter)?.types ?? null;
   const visible = events.filter((e) =>
-    (!activeTypes || activeTypes.includes(slotOf(e))));
+    e.rsvp !== "declined" && (!activeTypes || activeTypes.includes(slotOf(e))));
   const countFor = (types: SlotType[] | null) => events.filter((e) => !types || types.includes(slotOf(e))).length;
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["events"] });
@@ -257,7 +258,8 @@ export default function Agenda() {
           select={onSelect}
           eventClick={onClick}
           eventContent={(arg) => <EventCard arg={arg} />}
-          eventClassNames={(arg) => (arg.event.display === "background" ? [] : ["cf-event"])}
+          eventClassNames={(arg) => (arg.event.display === "background" ? []
+            : arg.event.extendedProps.ev?.rsvp === "pending" ? ["cf-event", "cf-pending"] : ["cf-event"])}
           datesSet={(arg) => {
             setRange({ start: toLocalISO(arg.start), end: toLocalISO(arg.end) });
             setTitle(arg.view.title);
@@ -317,6 +319,9 @@ export default function Agenda() {
                 {t("task_session_note")}{" "}
                 {selected.group_id && <Link className="font-semibold underline" to={`/groupes/${selected.group_id}`}>{t("see_group")}</Link>}
               </p>
+            )}
+            {selected.kind === "reunion" && selected.rsvp && (
+              <MeetingRsvp e={selected} onDone={(e) => setSelected(e.rsvp === "declined" ? null : { ...selected, rsvp: e.rsvp })} />
             )}
             {selected.kind === "reunion" && selected.group_id && (
               <Link className="font-semibold text-brand-600 hover:underline" to={`/groupes/${selected.group_id}`}>{t("see_group_arrow")}</Link>

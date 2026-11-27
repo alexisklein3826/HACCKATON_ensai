@@ -93,3 +93,5 @@
 
 /* Heures de sommeil (hors « heures ouvrées » = heures d’éveil du profil) */
 .fc { --fc-non-business-color: rgb(var(--slate-200) / 0.55); }
+/* Réunion en attente de réponse : contour pointillé, plus discrète */
+.fc .cf-event.cf-pending { border-style: dashed; border-width: 1.5px 1.5px 1.5px 4px; opacity: 0.75; }

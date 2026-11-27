@@ -58,7 +58,16 @@ def test_group_slots_meeting_project_files(client):
     m = client.post(f"/api/groups/{g['id']}/meetings", headers=a["h"], json={
         "title": "Point", "start": slots[0]["start"], "end": (day + timedelta(hours=9)).isoformat()})
     assert m.status_code == 201 and len(m.json()) == 2
-    assert any(e["kind"] == "reunion" for e in client.get("/api/events", headers=b["h"]).json())
+    mine = [e for e in client.get("/api/events", headers=b["h"]).json() if e["kind"] == "reunion"]
+    assert mine and mine[0]["rsvp"] == "pending"
+    assert {x["rsvp"] for x in m.json()} == {"accepted", "pending"}  # l'organisateur a accepté d'office
+    # hugo refuse : la réunion ne bloque plus ses créneaux
+    r = client.post(f"/api/events/{mine[0]['id']}/rsvp", headers=b["h"], json={"status": "declined"})
+    assert r.status_code == 200 and r.json()["rsvp"] == "declined"
+    att = client.get(f"/api/events/{mine[0]['id']}/attendees", headers=b["h"]).json()
+    assert sorted(x["rsvp"] for x in att) == ["accepted", "declined"]
+    job = next(e for e in client.get("/api/events", headers=b["h"]).json() if e["title"] == "Job")
+    assert client.post(f"/api/events/{job['id']}/rsvp", headers=b["h"], json={"status": "accepted"}).status_code == 422
 
     # rétroplanning : aperçu -> réassignation -> validation
     deadline = (datetime.now() + timedelta(days=10)).isoformat()

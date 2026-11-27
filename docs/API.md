@@ -8,7 +8,8 @@ Toute modification de ce contrat → 1 ligne dans `docs/DECISIONS.md`.
 ## Types
 ```ts
 User        { id, username, display_name, color }            // color = "#rrggbb"
-Event       { id, title, start, end, kind, location|null, group_id|null, task_id|null, subject|null, slot_type|null, color|null }
+Event       { id, title, start, end, kind, location|null, group_id|null, task_id|null, subject|null, slot_type|null, color|null, rsvp|null }
+            // rsvp (réunions de groupe) : "pending" | "accepted" | "declined"
             // slot_type: "cm"|"td"|"tp"|"perso"|"sport"|"groupe"|"reunion"|"autre" (déduit à l import .ics) ; color = couleur de la matière
             // kind: "cours" | "perso" | "reunion" | "tache"
 Group       { id, name, invite_code, created_by, members: User[] }
@@ -41,6 +42,8 @@ Alert       { code: "late"|"unassigned"|"overloaded"|"underloaded"|"behind", par
 | POST | `/events` | `{title, start, end, kind?, location?, subject?, slot_type?, color?}` | 201 `Event` (couleur de la matière reprise si absente) |
 | PATCH | `/events/{id}` | champs partiels | `Event` |
 | DELETE | `/events/{id}` | — | 204 |
+| POST | `/events/{id}/rsvp` | `{status: "accepted"\|"declined"}` | `Event` — réponse à une réunion de groupe (422 sinon) ; une réunion refusée ne bloque plus créneaux ni sessions |
+| GET | `/events/{id}/attendees` | — | `[{user_id, display_name, color, rsvp}]` — réponses de tous les invités à cette réunion |
 | POST | `/events/import-ics` | multipart `file` (.ics, 5 Mo max) | `{imported, skipped}` (kind=cours, dédoublonné par UID) |
 
 ## Groupes
@@ -52,7 +55,7 @@ Alert       { code: "late"|"unassigned"|"overloaded"|"underloaded"|"behind", par
 | GET | `/groups/{id}` | — | `Group` |
 | DELETE | `/groups/{id}/leave` | — | 204 |
 | POST | `/groups/{id}/slots` | `{start, end, duration_minutes=60, day_start_hour=8, day_end_hour=22}` | `Slot[]` (40 max, chronologique) — créneaux où **tous** les membres sont libres |
-| POST | `/groups/{id}/meetings` | `{title, start, end, location?}` | 201 `Event[]` — réunion ajoutée dans l'agenda de **tous** les membres |
+| POST | `/groups/{id}/meetings` | `{title, start, end, location?}` | 201 `Event[]` — réunion ajoutée dans l'agenda de **tous** les membres (`rsvp` : organisateur `accepted`, autres `pending`) |
 
 ## Projets & rétroplanning
 | Méthode | Route | Corps | Réponse |

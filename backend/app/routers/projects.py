@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException
 from sqlmodel import Session, select
 
 from app.deps import CurrentUser, SessionDep, group_members, require_member
-from app.models import Event, Project, ProjectAnswer, Task, User, UserProfile
+from app.models import Event, Project, ProjectAnswer, Task, User, UserProfile, not_declined
 from app.routers.profiles import blocked_days, compute_charter, member_contexts
 from app.schemas import (AlertOut, AssignIn, AssignOut, HealthOut, MemberHealth, MemberLoad, PlanIn, PlannedTask,
                          PlanPreview, ProjectCreate, ProjectRead, ProjectType, SuggestedTask, TaskRead, TaskUpdate)
@@ -39,7 +39,7 @@ def schedule_task(session: Session, task: Task, project: Project) -> None:
     if task.due <= start:
         return
     busy = [(e.start, e.end) for e in session.exec(
-        select(Event).where(Event.owner_id == task.assignee_id, Event.end > start, Event.start < task.due))]
+        select(Event).where(Event.owner_id == task.assignee_id, Event.end > start, Event.start < task.due, not_declined()))]
     # Préférences de l'assigné : sommeil, créneaux préférés, chronotype, absences, plafond hebdo
     prefs = prefs_of(session.get(UserProfile, task.assignee_id))
     answer = session.get(ProjectAnswer, (project.id, task.assignee_id))
