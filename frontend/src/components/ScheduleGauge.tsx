@@ -10,9 +10,9 @@ const pt = (v: number, r = R) => {
   const a = Math.PI * (1 - clamp(v));
   return [CX + r * Math.cos(a), CY - r * Math.sin(a)] as const;
 };
-const arc = (from: number, to: number) => {
-  const [x1, y1] = pt(from), [x2, y2] = pt(to);
-  return `M ${x1} ${y1} A ${R} ${R} 0 0 1 ${x2} ${y2}`;
+const arc = (from: number, to: number, r = R) => {
+  const [x1, y1] = pt(from, r), [x2, y2] = pt(to, r);
+  return `M ${x1} ${y1} A ${r} ${r} 0 0 1 ${x2} ${y2}`;
 };
 const fmt = (n: number) => new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(n);
 
@@ -51,15 +51,17 @@ export default function ScheduleGauge({ health }: { health: Health }) {
             <stop offset="0" stopColor={g.from} />
             <stop offset="1" stopColor={g.to} />
           </linearGradient>
-          <pattern id={`hatch${id}`} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <rect width="7" height="7" fill={gapColor} fillOpacity="0.15" />
-            <line x1="0" y1="0" x2="0" y2="7" stroke={gapColor} strokeWidth="2.5" />
-          </pattern>
         </defs>
 
         <path d={arc(0, 1)} fill="none" stroke={g.track} strokeWidth={W} />
         {Math.abs(p - e) > 0.005 && (
-          <path d={arc(Math.min(p, e), Math.max(p, e))} fill="none" stroke={`url(#hatch${id})`} strokeWidth={W} />
+          <g fill="none" stroke={gapColor}>
+            {/* zone d'écart : fond translucide + filets qui suivent la courbe */}
+            <path d={arc(Math.min(p, e), Math.max(p, e))} strokeWidth={W} strokeOpacity={0.15} />
+            {[-6.5, 0, 6.5].map((dr) => (
+              <path key={dr} d={arc(Math.min(p, e), Math.max(p, e), R + dr)} strokeWidth={2.2} strokeLinecap="round" />
+            ))}
+          </g>
         )}
         {p > 0.002 && (
           <path d={arc(0, p)} fill="none" stroke={grad} strokeWidth={W} filter={glow ?? `url(#shadow${id})`} />
@@ -76,9 +78,9 @@ export default function ScheduleGauge({ health }: { health: Health }) {
           {Math.round(p * 100)}%
         </text>
         <text x={CX} y={CY - 12} textAnchor="middle" fontSize="15" fontWeight="600" fill={g.text}>{t("gauge_progress")}</text>
-        <text x={CX - R} y={CY + 22} textAnchor="middle" fontSize="11" fill="rgb(var(--slate-500))">{t("gauge_start")}</text>
-        <text x={CX + R} y={CY + 22} textAnchor="middle" fontSize="11" fill="rgb(var(--slate-500))">
-          {t("gauge_end", { n: health.days_left })}
+        <text x={CX - R - W / 2} y={CY + 22} textAnchor="start" fontSize="11" fill="rgb(var(--slate-500))">{t("gauge_start")}</text>
+        <text x={CX + R + W / 2} y={CY + 22} textAnchor="end" fontSize="11" fill="rgb(var(--slate-500))">
+          {t("gauge_end", { n: Math.ceil(health.days_left) })}
         </text>
       </svg>
 
@@ -97,7 +99,7 @@ export default function ScheduleGauge({ health }: { health: Health }) {
       </p>
       {health.days_left > 0 && p < 1 && (
         <p className="mt-1 text-center text-xs text-slate-500">
-          {t("gauge_cadence", { h: fmt(perDay), d: health.days_left })}
+          {t("gauge_cadence", { h: fmt(perDay), d: fmt(health.days_left) })}
         </p>
       )}
     </div>
