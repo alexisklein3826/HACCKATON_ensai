@@ -32,6 +32,11 @@ class RegisterIn(BaseModel):
     display_name: str = Field(min_length=1, max_length=50)
 
 
+class PasswordChange(BaseModel):
+    current_password: str
+    new_password: str = Field(min_length=6, max_length=128)
+
+
 class LoginIn(BaseModel):
     username: str
     password: str
@@ -119,6 +124,7 @@ class PlanIn(BaseModel):
     deadline: datetime
     type: ProjectType = "rapport"
     total_hours: Optional[float] = Field(default=None, gt=0, le=500)
+    lang: Literal["fr", "en", "es"] = "fr"
 
 
 class PlannedTask(BaseModel):
@@ -186,13 +192,18 @@ class MemberHealth(BaseModel):
     hours_done: float
 
 
+class AlertOut(BaseModel):
+    code: Literal["late", "unassigned", "overloaded", "underloaded", "behind"]
+    params: dict[str, str | float | int] = {}
+
+
 class HealthOut(BaseModel):
     progress: float  # 0..1, heures faites / heures totales
     expected_progress: float  # 0..1, où on devrait en être aujourd'hui
     weather: Literal["soleil", "nuageux", "pluie"]
     days_left: float
     members: list[MemberHealth]
-    alerts: list[str]
+    alerts: list[AlertOut]
 
 
 # --- Fichiers ---------------------------------------------------------------

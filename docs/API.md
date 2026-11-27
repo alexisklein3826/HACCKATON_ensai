@@ -19,7 +19,9 @@ Project     { id, group_id, title, deadline, type, created_at, tasks: Task[] }
             // type: "rapport" | "oral" | "code" | "mixte"
 FileItem    { id, group_id, subject, filename, content_type, size, uploaded_by: User, uploaded_at }
 Health      { progress, expected_progress, weather, days_left,
-              members: [{user_id, display_name, color, hours_assigned, hours_done}], alerts: string[] }
+              members: [{user_id, display_name, color, hours_assigned, hours_done}], alerts: Alert[] }
+Alert       { code: "late"|"unassigned"|"overloaded"|"underloaded"|"behind", params: {count?, titles?, name?, hours?, avg?, points?} }
+            // le front traduit via les clés i18n alert_<code>
             // progress/expected 0..1 ; weather: "soleil" | "nuageux" | "pluie"
 ```
 
@@ -29,6 +31,7 @@ Health      { progress, expected_progress, weather, days_left,
 | POST | `/auth/register` | `{username, password(≥6), display_name}` | 201 `{access_token, token_type, user}` |
 | POST | `/auth/login` | `{username, password}` | `{access_token, token_type, user}` |
 | GET | `/auth/me` | — | `User` |
+| POST | `/auth/change-password` | `{current_password, new_password(≥6)}` | 204 (400 si mot de passe actuel faux) |
 
 ## Agenda (événements de l'utilisateur connecté)
 | Méthode | Route | Corps | Réponse |
@@ -54,7 +57,7 @@ Health      { progress, expected_progress, weather, days_left,
 | Méthode | Route | Corps | Réponse |
 |---|---|---|---|
 | GET | `/groups/{id}/projects` | — | `Project[]` |
-| POST | `/groups/{id}/projects/plan-preview` | `{title, deadline, type, total_hours?}` | `{tasks: PlannedTask[], load: [{user_id, display_name, hours}]}` — **rien n'est enregistré** |
+| POST | `/groups/{id}/projects/plan-preview` | `{title, deadline, type, total_hours?, lang?: "fr"|"en"|"es"}` | `{tasks: PlannedTask[], load: [{user_id, display_name, hours}]}` — **rien n'est enregistré** |
 | POST | `/groups/{id}/projects` | `{title, deadline, type, tasks: PlannedTask[]}` | 201 `Project` — crée les tâches + sessions de travail (`kind=tache`) dans les agendas |
 | GET | `/projects/{id}` | — | `Project` |
 | DELETE | `/projects/{id}` | — | 204 |

@@ -3,12 +3,14 @@ import { ArrowRight, Sparkles } from "lucide-react";
 import { Link } from "react-router-dom";
 import { api, type Group, type Project } from "../../api";
 import { Button, Card, EmptyState, ProgressBar, Spinner } from "../../components/ui";
+import { useI18n } from "../../i18n";
 import { PROJECT_TYPES, WEATHER } from "../../lib/constants";
-import { daysUntil, fmtDay } from "../../lib/dates";
+import { daysUntil, fmtDate } from "../../lib/dates";
 
 function ProjectCard({ project }: { project: Project }) {
+  const { t } = useI18n();
   const { data: health } = useQuery({ queryKey: ["health", project.id], queryFn: () => api.projects.health(project.id) });
-  const t = PROJECT_TYPES[project.type];
+  const ty = PROJECT_TYPES[project.type];
   const days = daysUntil(project.deadline);
   const done = project.tasks.filter((x) => x.status === "done").length;
   const w = health ? WEATHER[health.weather] : null;
@@ -17,19 +19,19 @@ function ProjectCard({ project }: { project: Project }) {
       <Card className="group h-full p-5 transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="text-xs font-medium text-slate-500">{t.emoji} {t.label}</p>
+            <p className="text-xs font-medium text-slate-500">{ty.emoji} {t(ty.label)}</p>
             <h3 className="mt-1 font-semibold text-slate-900">{project.title}</h3>
           </div>
-          {w && <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${w.tone}`}>{w.emoji} {w.label}</span>}
+          {w && <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${w.tone}`}>{w.emoji} {t(w.label)}</span>}
         </div>
         <div className="mt-4 flex items-center justify-between text-xs text-slate-500">
-          <span>{done}/{project.tasks.length} tâches</span>
+          <span>{t("tasks_count", { done, total: project.tasks.length })}</span>
           <span>{health ? Math.round(health.progress * 100) : 0} %</span>
         </div>
         <ProgressBar className="mt-1.5" value={health?.progress ?? 0} />
         <div className="mt-4 flex items-center justify-between text-sm">
           <span className={days <= 3 ? "font-semibold text-rose-600" : "text-slate-600"}>
-            Rendu {fmtDay(project.deadline)} · {days > 0 ? `J-${days}` : days === 0 ? "aujourd'hui" : "dépassé"}
+            {t("due_on", { date: fmtDate(project.deadline) })} · {days > 0 ? t("d_minus", { n: days }) : days === 0 ? t("due_today") : t("overdue")}
           </span>
           <ArrowRight className="h-4 w-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-brand-500" />
         </div>
@@ -39,13 +41,14 @@ function ProjectCard({ project }: { project: Project }) {
 }
 
 export default function ProjectsTab({ group, onPlan }: { group: Group; onPlan: () => void }) {
+  const { t } = useI18n();
   const { data: projects, isLoading } = useQuery({ queryKey: ["projects", group.id], queryFn: () => api.projects.list(group.id) });
   if (isLoading) return <Spinner />;
   if (!projects?.length) {
     return (
-      <EmptyState icon={<Sparkles className="h-10 w-10" />} title="Aucun projet planifié">
-        <p>Indiquez la date de rendu : Confluence découpe le travail et le répartit équitablement.</p>
-        <Button className="mt-4" onClick={onPlan}><Sparkles className="h-4 w-4" /> Créer un rétroplanning</Button>
+      <EmptyState icon={<Sparkles className="h-10 w-10" />} title={t("no_projects_title")}>
+        <p>{t("no_projects_text")}</p>
+        <Button className="mt-4" onClick={onPlan}><Sparkles className="h-4 w-4" /> {t("create_plan")}</Button>
       </EmptyState>
     );
   }

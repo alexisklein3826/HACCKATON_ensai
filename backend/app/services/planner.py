@@ -57,6 +57,58 @@ TEMPLATES: dict[str, dict] = {
 }
 
 
+# Traductions des gabarits (le français est la langue source)
+_TR: dict[str, dict[str, tuple[str, str]]] = {  # fr -> (en, es)
+    "Cadrage": ("Scoping", "Planteamiento"), "Recherche": ("Research", "Investigación"),
+    "Rédaction": ("Writing", "Redacción"), "Relecture": ("Review", "Revisión"), "Rendu": ("Submission", "Entrega"),
+    "Contenu": ("Content", "Contenido"), "Slides": ("Slides", "Diapositivas"), "Répétition": ("Rehearsal", "Ensayo"),
+    "Conception": ("Design", "Diseño"), "Développement": ("Development", "Desarrollo"), "Tests": ("Testing", "Pruebas"),
+    "Livraison": ("Delivery", "Entrega"), "Production": ("Production", "Producción"),
+    "Finalisation": ("Finalisation", "Finalización"), "Soutenance": ("Defence", "Defensa"),
+    "Analyse du sujet & plan détaillé": ("Topic analysis & detailed outline", "Análisis del tema y plan detallado"),
+    "Répartition & outils (Overleaf, Drive)": ("Task split & tools (Overleaf, Drive)", "Reparto y herramientas (Overleaf, Drive)"),
+    "Recherche bibliographique": ("Literature review", "Búsqueda bibliográfica"),
+    "Collecte & nettoyage des données": ("Data collection & cleaning", "Recogida y limpieza de datos"),
+    "Rédaction : introduction & contexte": ("Writing: introduction & context", "Redacción: introducción y contexto"),
+    "Rédaction : méthodologie": ("Writing: methodology", "Redacción: metodología"),
+    "Rédaction : résultats & analyse": ("Writing: results & analysis", "Redacción: resultados y análisis"),
+    "Rédaction : conclusion": ("Writing: conclusion", "Redacción: conclusión"),
+    "Relecture croisée": ("Peer review", "Revisión cruzada"),
+    "Corrections & harmonisation": ("Corrections & consistency", "Correcciones y armonización"),
+    "Mise en forme & bibliographie": ("Formatting & bibliography", "Maquetación y bibliografía"),
+    "Vérification finale & dépôt": ("Final check & submission", "Verificación final y entrega"),
+    "Définir le message & le plan": ("Define key message & outline", "Definir el mensaje y el plan"),
+    "Recherche & contenu partie 1": ("Research & content part 1", "Investigación y contenido parte 1"),
+    "Recherche & contenu partie 2": ("Research & content part 2", "Investigación y contenido parte 2"),
+    "Recherche & contenu partie 3": ("Research & content part 3", "Investigación y contenido parte 3"),
+    "Création des slides": ("Build the slides", "Crear las diapositivas"),
+    "Graphiques & visuels": ("Charts & visuals", "Gráficos y visuales"),
+    "Répétition générale chronométrée": ("Timed full rehearsal", "Ensayo general cronometrado"),
+    "Préparation des questions du jury": ("Prepare for jury questions", "Preparar las preguntas del jurado"),
+    "Spécifications & découpage": ("Specs & breakdown", "Especificaciones y desglose"),
+    "Architecture & setup du dépôt": ("Architecture & repo setup", "Arquitectura y configuración del repo"),
+    "Développement module 1": ("Build module 1", "Desarrollo módulo 1"),
+    "Développement module 2": ("Build module 2", "Desarrollo módulo 2"),
+    "Développement module 3": ("Build module 3", "Desarrollo módulo 3"),
+    "Tests & correction de bugs": ("Testing & bug fixing", "Pruebas y corrección de errores"),
+    "Revue de code croisée": ("Peer code review", "Revisión de código cruzada"),
+    "Documentation & README": ("Documentation & README", "Documentación y README"),
+    "Démo & livraison": ("Demo & delivery", "Demo y entrega"),
+    "Analyse du sujet & plan": ("Topic analysis & outline", "Análisis del tema y plan"),
+    "Analyse des données": ("Data analysis", "Análisis de datos"),
+    "Rédaction du rapport": ("Write the report", "Redacción del informe"),
+    "Code / scripts": ("Code / scripts", "Código / scripts"),
+    "Slides de soutenance": ("Defence slides", "Diapositivas de la defensa"),
+    "Rendu final": ("Final submission", "Entrega final"),
+}
+
+
+def tr(text: str, lang: str) -> str:
+    if lang == "fr" or text not in _TR:
+        return text
+    return _TR[text][0 if lang == "en" else 1]
+
+
 @dataclass
 class Planned:
     title: str
@@ -88,6 +140,7 @@ def plan_project(
     project_type: str,
     total_hours: float | None = None,
     initial_load: dict[int, float] | None = None,
+    lang: str = "fr",
 ) -> list[Planned]:
     if deadline <= start:
         raise ValueError("La deadline doit être dans le futur")
@@ -110,7 +163,7 @@ def plan_project(
                 # le moins chargé ; à égalité, l'ordre de la liste des membres
                 assignee = min(member_ids, key=lambda m: (load[m], member_ids.index(m)))
                 load[assignee] += hours
-            planned.append(Planned(title, phase, hours, assignee, cursor, phase_end, order))
+            planned.append(Planned(tr(title, lang), tr(phase, lang), hours, assignee, cursor, phase_end, order))
             order += 1
         cursor = phase_end
     return planned

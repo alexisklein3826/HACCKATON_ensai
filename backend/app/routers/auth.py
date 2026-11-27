@@ -6,7 +6,7 @@ from sqlmodel import select
 from app.auth import create_token, hash_password, verify_password
 from app.deps import CurrentUser, SessionDep, user_read
 from app.models import User
-from app.schemas import LoginIn, RegisterIn, TokenOut, UserRead
+from app.schemas import LoginIn, PasswordChange, RegisterIn, TokenOut, UserRead
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -41,3 +41,12 @@ def login(data: LoginIn, session: SessionDep):
 @router.get("/me", response_model=UserRead)
 def me(user: CurrentUser):
     return user_read(user)
+
+
+@router.post("/change-password", status_code=204)
+def change_password(data: PasswordChange, session: SessionDep, user: CurrentUser):
+    if not verify_password(data.current_password, user.password_hash):
+        raise HTTPException(400, "Mot de passe actuel incorrect")
+    user.password_hash = hash_password(data.new_password)
+    session.add(user)
+    session.commit()

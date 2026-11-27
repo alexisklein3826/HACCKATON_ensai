@@ -13,6 +13,13 @@ def test_auth_flow(client):
     assert client.post("/api/auth/login", json={"username": "lea", "password": "bad"}).status_code == 401
     assert client.post("/api/auth/login", json={"username": "LEA", "password": "secret12"}).status_code == 200
     assert client.get("/api/auth/me").status_code == 401
+    # changement de mot de passe
+    assert client.post("/api/auth/change-password", headers=a["h"],
+                       json={"current_password": "bad", "new_password": "nouveau1"}).status_code == 400
+    assert client.post("/api/auth/change-password", headers=a["h"],
+                       json={"current_password": "secret12", "new_password": "nouveau1"}).status_code == 204
+    assert client.post("/api/auth/login", json={"username": "lea", "password": "secret12"}).status_code == 401
+    assert client.post("/api/auth/login", json={"username": "lea", "password": "nouveau1"}).status_code == 200
 
 
 def test_ics_import_dedup(client):
@@ -56,6 +63,9 @@ def test_group_slots_meeting_project_files(client):
     prev = client.post(f"/api/groups/{g['id']}/projects/plan-preview", headers=a["h"],
                        json={"title": "Rapport", "deadline": deadline, "type": "rapport"}).json()
     assert len(prev["load"]) == 2 and all(t["assignee_id"] for t in prev["tasks"])
+    en = client.post(f"/api/groups/{g['id']}/projects/plan-preview", headers=a["h"],
+                     json={"title": "Report", "deadline": deadline, "type": "rapport", "lang": "en"}).json()
+    assert any(t["title"] == "Peer review" for t in en["tasks"])
     tasks = prev["tasks"]
     tasks[0]["assignee_id"] = b["user"]["id"]
     p = client.post(f"/api/groups/{g['id']}/projects", headers=a["h"],

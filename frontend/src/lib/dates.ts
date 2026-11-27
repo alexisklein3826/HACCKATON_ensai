@@ -1,5 +1,9 @@
 // L'API échange des dates ISO sans fuseau = heure locale.
+// Affichage : jour/mois/année (dd/mm/yyyy) dans toutes les langues.
 const pad = (n: number) => String(n).padStart(2, "0");
+
+let LOCALE = "fr-FR";
+export const setDateLocale = (l: string) => { LOCALE = l; };
 
 export function toLocalISO(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:00`;
@@ -12,12 +16,16 @@ export const addDays = (d: Date, n: number) => { const r = new Date(d); r.setDat
 export const addMinutes = (d: Date, n: number) => new Date(d.getTime() + n * 60_000);
 export const startOfDay = (d: Date) => { const r = new Date(d); r.setHours(0, 0, 0, 0); return r; };
 
-const fr = "fr-FR";
-export const fmtTime = (s: string | Date) => new Date(s).toLocaleTimeString(fr, { hour: "2-digit", minute: "2-digit" });
-export const fmtDay = (s: string | Date) =>
-  new Date(s).toLocaleDateString(fr, { weekday: "short", day: "numeric", month: "short" });
-export const fmtDayLong = (s: string | Date) =>
-  new Date(s).toLocaleDateString(fr, { weekday: "long", day: "numeric", month: "long" });
+/** 27/11/2026 */
+export const fmtDate = (s: string | Date) => {
+  const d = new Date(s);
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+};
+export const fmtTime = (s: string | Date) => new Date(s).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" });
+/** ven. 27/11/2026 */
+export const fmtDay = (s: string | Date) => `${new Date(s).toLocaleDateString(LOCALE, { weekday: "short" })} ${fmtDate(s)}`;
+/** vendredi 27/11/2026 */
+export const fmtDayLong = (s: string | Date) => `${new Date(s).toLocaleDateString(LOCALE, { weekday: "long" })} ${fmtDate(s)}`;
 export const fmtDateTime = (s: string | Date) => `${fmtDay(s)} · ${fmtTime(s)}`;
 export const fmtDuration = (minutes: number) => {
   const h = Math.floor(minutes / 60), m = Math.round(minutes % 60);

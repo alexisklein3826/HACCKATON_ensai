@@ -5,6 +5,7 @@ import { BrowserRouter } from "react-router-dom";
 import { Toaster } from "sonner";
 import App from "./App";
 import { AuthProvider } from "./auth";
+import { I18nProvider } from "./i18n";
 import { ThemeProvider } from "./theme";
 import "./index.css";
 
@@ -16,12 +17,14 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
+      <I18nProvider>
       <BrowserRouter>
         <AuthProvider>
           <App />
           <Toaster position="top-right" richColors closeButton theme="system" />
         </AuthProvider>
       </BrowserRouter>
+      </I18nProvider>
       </ThemeProvider>
     </QueryClientProvider>
   </React.StrictMode>,

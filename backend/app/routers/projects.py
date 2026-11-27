@@ -5,7 +5,7 @@ from sqlmodel import Session, select
 
 from app.deps import CurrentUser, SessionDep, group_members, require_member
 from app.models import Event, Project, Task, User
-from app.schemas import (HealthOut, MemberHealth, MemberLoad, PlanIn, PlannedTask, PlanPreview,
+from app.schemas import (AlertOut, HealthOut, MemberHealth, MemberLoad, PlanIn, PlannedTask, PlanPreview,
                          ProjectCreate, ProjectRead, TaskRead, TaskUpdate)
 from app.services.planner import compute_load, place_sessions, plan_project
 
@@ -56,7 +56,7 @@ def plan_preview(group_id: int, data: PlanIn, session: SessionDep, user: Current
     members = group_members(session, group_id)
     try:
         planned = plan_project([m.id for m in members], datetime.now().replace(second=0, microsecond=0),
-                               data.deadline, data.type, data.total_hours)
+                               data.deadline, data.type, data.total_hours, lang=data.lang)
     except ValueError as exc:
         raise HTTPException(422, str(exc))
     load = compute_load(planned, [m.id for m in members])
@@ -158,20 +158,20 @@ def project_health(project_id: int, session: SessionDep, user: CurrentUser):
     alerts = []
     late = [t for t in tasks if t.status != "done" and t.due < now]
     if late:
-        alerts.append(f"{len(late)} tâche(s) en retard : " + ", ".join(t.title for t in late[:3]))
+        alerts.append(AlertOut(code="late", params={"count": len(late), "titles": ", ".join(t.title for t in late[:3])}))
     unassigned = [t for t in tasks if t.assignee_id is None]
     if unassigned:
-        alerts.append(f"{len(unassigned)} tâche(s) sans responsable")
+        alerts.append(AlertOut(code="unassigned", params={"count": len(unassigned)}))
     if len(stats) >= 2:
         loads = [s.hours_assigned for s in stats]
         avg = sum(loads) / len(loads)
         for s in stats:
             if avg and s.hours_assigned > 1.4 * avg:
-                alerts.append(f"{s.display_name} porte {s.hours_assigned:g} h, bien au-dessus de la moyenne ({avg:.1f} h)")
+                alerts.append(AlertOut(code="overloaded", params={"name": s.display_name, "hours": s.hours_assigned, "avg": round(avg, 1)}))
             elif avg and s.hours_assigned < 0.6 * avg:
-                alerts.append(f"{s.display_name} n'a que {s.hours_assigned:g} h assignées (moyenne {avg:.1f} h)")
+                alerts.append(AlertOut(code="underloaded", params={"name": s.display_name, "hours": s.hours_assigned, "avg": round(avg, 1)}))
     if gap < -0.2:
-        alerts.append(f"Retard de {round(-gap * 100)} points sur le planning théorique")
+        alerts.append(AlertOut(code="behind", params={"points": round(-gap * 100)}))
 
     return HealthOut(
         progress=round(progress, 3), expected_progress=round(expected, 3), weather=weather,

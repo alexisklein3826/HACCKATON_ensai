@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { api, type Group, type Slot } from "../../api";
 import { AvatarStack, Button, Card, EmptyState, Modal } from "../../components/ui";
+import { useI18n } from "../../i18n";
 import {
   addDays, addMinutes, fmtDayLong, fmtDuration, fmtTime, fromInputs, minutesBetween, toDateInput, toLocalISO, toTimeInput,
 } from "../../lib/dates";
@@ -12,6 +13,7 @@ const DURATIONS = [30, 60, 90, 120, 180];
 
 export default function SlotsTab({ group }: { group: Group }) {
   const qc = useQueryClient();
+  const { t, tErr } = useI18n();
   const [from, setFrom] = useState(toDateInput(new Date()));
   const [to, setTo] = useState(toDateInput(addDays(new Date(), 7)));
   const [duration, setDuration] = useState(60);
@@ -32,19 +34,19 @@ export default function SlotsTab({ group }: { group: Group }) {
       });
     },
     onSuccess: setSlots,
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(tErr(e)),
   });
 
   const createMeeting = useMutation({
     mutationFn: (m: { title: string; start: Date }) =>
       api.groups.createMeeting(group.id, { title: m.title, start: toLocalISO(m.start), end: toLocalISO(addMinutes(m.start, duration)) }),
     onSuccess: (events) => {
-      toast.success(`Réunion ajoutée dans l'agenda des ${events.length} membres 📅`);
+      toast.success(t("meeting_created", { n: events.length }));
       setMeeting(null);
       qc.invalidateQueries({ queryKey: ["events"] });
       search.mutate();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(tErr(e)),
   });
 
   const byDay = useMemo(() => {
@@ -56,7 +58,6 @@ export default function SlotsTab({ group }: { group: Group }) {
     return [...m.values()];
   }, [slots]);
 
-  // validation de l'heure choisie dans la fenêtre libre
   const meetingStart = meeting ? fromInputs(toDateInput(new Date(meeting.slot.start)), meeting.time) : null;
   const meetingValid = !!meeting && !!meetingStart &&
     meetingStart >= new Date(meeting.slot.start) && addMinutes(meetingStart, duration) <= new Date(meeting.slot.end);
@@ -64,16 +65,16 @@ export default function SlotsTab({ group }: { group: Group }) {
   return (
     <div className="grid gap-6 lg:grid-cols-[300px_1fr]">
       <Card className="p-5 lg:self-start">
-        <h3 className="flex items-center gap-2 font-semibold text-slate-800"><CalendarSearch className="h-4 w-4 text-brand-600" /> Trouver un créneau</h3>
-        <p className="mt-1 text-xs text-slate-500">Croise les agendas (cours, perso, réunions, sessions de travail) de tous les membres.</p>
+        <h3 className="flex items-center gap-2 font-semibold text-slate-800"><CalendarSearch className="h-4 w-4 text-brand-600" /> {t("find_slot")}</h3>
+        <p className="mt-1 text-xs text-slate-500">{t("slots_sub")}</p>
         <div className="mt-3"><AvatarStack users={group.members} /></div>
         <form className="mt-4 space-y-3" onSubmit={(e) => { e.preventDefault(); search.mutate(); }}>
           <div className="grid grid-cols-2 gap-2">
-            <div><label className="label">Du</label><input type="date" className="input" value={from} onChange={(e) => setFrom(e.target.value)} required /></div>
-            <div><label className="label">Au</label><input type="date" className="input" value={to} min={from} onChange={(e) => setTo(e.target.value)} required /></div>
+            <div><label className="label">{t("from")}</label><input type="date" className="input" value={from} onChange={(e) => setFrom(e.target.value)} required /></div>
+            <div><label className="label">{t("to")}</label><input type="date" className="input" value={to} min={from} onChange={(e) => setTo(e.target.value)} required /></div>
           </div>
           <div>
-            <label className="label">Durée de la réunion</label>
+            <label className="label">{t("meeting_duration")}</label>
             <div className="flex flex-wrap gap-1.5">
               {DURATIONS.map((d) => (
                 <button type="button" key={d} onClick={() => setDuration(d)}
@@ -84,31 +85,27 @@ export default function SlotsTab({ group }: { group: Group }) {
             </div>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <div><label className="label">Pas avant</label>
+            <div><label className="label">{t("not_before")}</label>
               <select className="input" value={dayStart} onChange={(e) => setDayStart(Number(e.target.value))}>
                 {Array.from({ length: 17 }, (_, i) => i + 6).map((h) => <option key={h} value={h}>{h} h</option>)}
               </select></div>
-            <div><label className="label">Pas après</label>
+            <div><label className="label">{t("not_after")}</label>
               <select className="input" value={dayEnd} onChange={(e) => setDayEnd(Number(e.target.value))}>
                 {Array.from({ length: 17 }, (_, i) => i + 8).map((h) => <option key={h} value={h}>{h} h</option>)}
               </select></div>
           </div>
-          <Button type="submit" className="w-full" loading={search.isPending}>Chercher</Button>
+          <Button type="submit" className="w-full" loading={search.isPending}>{t("search_btn")}</Button>
         </form>
       </Card>
 
       <div>
         {slots === null ? (
-          <EmptyState icon={<Clock className="h-10 w-10" />} title="Fini les sondages interminables">
-            Lancez une recherche : seuls les créneaux où <b>tout le monde</b> est libre s'affichent.
-          </EmptyState>
+          <EmptyState icon={<Clock className="h-10 w-10" />} title={t("slots_intro_title")}>{t("slots_intro_text")}</EmptyState>
         ) : slots.length === 0 ? (
-          <EmptyState icon={<Clock className="h-10 w-10" />} title="Aucun créneau commun">
-            Élargissez la période, la plage horaire ou réduisez la durée.
-          </EmptyState>
+          <EmptyState icon={<Clock className="h-10 w-10" />} title={t("no_slots_title")}>{t("no_slots_text")}</EmptyState>
         ) : (
           <div className="space-y-5">
-            <p className="text-sm text-slate-500">{slots.length} créneau(x) où les {group.members.length} membres sont disponibles.</p>
+            <p className="text-sm text-slate-500">{t("slots_found", { n: slots.length, m: group.members.length })}</p>
             {byDay.map((day) => (
               <div key={day[0].start}>
                 <p className="mb-2 text-sm font-semibold capitalize text-slate-700">{fmtDayLong(day[0].start)}</p>
@@ -117,10 +114,10 @@ export default function SlotsTab({ group }: { group: Group }) {
                     <Card key={s.start} className="flex items-center justify-between gap-3 p-3">
                       <div>
                         <p className="font-semibold tabular-nums text-slate-800">{fmtTime(s.start)} – {fmtTime(s.end)}</p>
-                        <p className="text-xs text-emerald-600">{fmtDuration(minutesBetween(s.start, s.end))} libres pour tous</p>
+                        <p className="text-xs text-emerald-600">{t("free_for_all", { d: fmtDuration(minutesBetween(s.start, s.end)) })}</p>
                       </div>
-                      <Button size="sm" onClick={() => setMeeting({ slot: s, title: "Réunion de groupe", time: toTimeInput(new Date(s.start)) })}>
-                        <CalendarCheck2 className="h-3.5 w-3.5" /> Créer la réunion
+                      <Button size="sm" onClick={() => setMeeting({ slot: s, title: t("meeting_default"), time: toTimeInput(new Date(s.start)) })}>
+                        <CalendarCheck2 className="h-3.5 w-3.5" /> {t("create_meeting")}
                       </Button>
                     </Card>
                   ))}
@@ -131,27 +128,27 @@ export default function SlotsTab({ group }: { group: Group }) {
         )}
       </div>
 
-      <Modal open={!!meeting} onClose={() => setMeeting(null)} title="Créer la réunion"
+      <Modal open={!!meeting} onClose={() => setMeeting(null)} title={t("create_meeting")}
         footer={<>
-          <Button variant="secondary" onClick={() => setMeeting(null)}>Annuler</Button>
+          <Button variant="secondary" onClick={() => setMeeting(null)}>{t("cancel")}</Button>
           <Button disabled={!meetingValid || !meeting?.title.trim()} loading={createMeeting.isPending}
             onClick={() => meeting && meetingStart && createMeeting.mutate({ title: meeting.title, start: meetingStart })}>
-            Ajouter à tous les agendas
+            {t("add_all_agendas")}
           </Button>
         </>}>
         {meeting && (
           <div className="space-y-3">
             <p className="text-sm capitalize text-slate-600">
-              {fmtDayLong(meeting.slot.start)} · fenêtre libre {fmtTime(meeting.slot.start)} – {fmtTime(meeting.slot.end)}
+              {fmtDayLong(meeting.slot.start)} · {t("free_window", { a: fmtTime(meeting.slot.start), b: fmtTime(meeting.slot.end) })}
             </p>
-            <div><label className="label">Titre</label>
+            <div><label className="label">{t("title")}</label>
               <input className="input" value={meeting.title} onChange={(e) => setMeeting({ ...meeting, title: e.target.value })} autoFocus /></div>
-            <div><label className="label">Début ({fmtDuration(duration)})</label>
+            <div><label className="label">{t("start_with_duration", { d: fmtDuration(duration) })}</label>
               <input type="time" className="input" step={900} value={meeting.time} onChange={(e) => setMeeting({ ...meeting, time: e.target.value })} />
-              {!meetingValid && <p className="mt-1 text-xs text-rose-600">La réunion doit tenir dans la fenêtre libre.</p>}
+              {!meetingValid && <p className="mt-1 text-xs text-rose-600">{t("meeting_must_fit")}</p>}
             </div>
             <div className="flex items-center gap-2 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
-              <AvatarStack users={group.members} /> sera ajoutée dans l'agenda de chacun.
+              <AvatarStack users={group.members} /> {t("will_be_added")}
             </div>
           </div>
         )}

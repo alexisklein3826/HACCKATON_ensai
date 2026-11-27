@@ -1,5 +1,7 @@
+import type { DateSelectArg, EventClickArg, LocaleInput } from "@fullcalendar/core";
+import enLocale from "@fullcalendar/core/locales/en-gb";
+import esLocale from "@fullcalendar/core/locales/es";
 import frLocale from "@fullcalendar/core/locales/fr";
-import type { DateSelectArg, EventClickArg } from "@fullcalendar/core";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import interactionPlugin from "@fullcalendar/interaction";
 import FullCalendar from "@fullcalendar/react";
@@ -11,13 +13,18 @@ import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { api, type CalEvent, type EventKind } from "../api";
 import { Button, Card, Modal, PageHeader } from "../components/ui";
-import { fmtDayLong, fmtTime, fromInputs, toDateInput, toLocalISO, toTimeInput } from "../lib/dates";
+import { useI18n, type Lang } from "../i18n";
 import { KIND } from "../lib/constants";
+import { fmtDayLong, fmtTime, fromInputs, toDateInput, toLocalISO, toTimeInput } from "../lib/dates";
+
+const FC_LOCALES: Record<Lang, LocaleInput> = { fr: frLocale, en: enLocale, es: esLocale };
+const DMY = { day: "2-digit", month: "2-digit", year: "numeric" } as const;
 
 type Draft = { id?: number; title: string; date: string; start: string; end: string; kind: EventKind; location: string };
 
 export default function Agenda() {
   const qc = useQueryClient();
+  const { t, tErr, lang } = useI18n();
   const fileRef = useRef<HTMLInputElement>(null);
   const [range, setRange] = useState<{ start: string; end: string } | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -35,10 +42,10 @@ export default function Agenda() {
   const importIcs = useMutation({
     mutationFn: api.events.importIcs,
     onSuccess: (r) => {
-      toast.success(`${r.imported} cours importé(s)` + (r.skipped ? ` · ${r.skipped} déjà présent(s)` : ""));
+      toast.success(t("imported_n", { n: r.imported }) + (r.skipped ? t("skipped_n", { n: r.skipped }) : ""));
       invalidate();
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(tErr(e)),
   });
 
   const save = useMutation({
@@ -49,13 +56,14 @@ export default function Agenda() {
       };
       return d.id ? api.events.update(d.id, body) : api.events.create(body);
     },
-    onSuccess: () => { toast.success("Événement enregistré"); setDraft(null); invalidate(); },
-    onError: (e) => toast.error((e as Error).message),
+    onSuccess: () => { toast.success(t("event_saved")); setDraft(null); invalidate(); },
+    onError: (e) => toast.error(tErr(e)),
   });
 
   const remove = useMutation({
     mutationFn: (id: number) => api.events.remove(id),
-    onSuccess: () => { toast.success("Événement supprimé"); setSelected(null); invalidate(); },
+    onSuccess: () => { toast.success(t("event_deleted")); setSelected(null); invalidate(); },
+    onError: (e) => toast.error(tErr(e)),
   });
 
   function onSelect(arg: DateSelectArg) {
@@ -79,22 +87,22 @@ export default function Agenda() {
   return (
     <>
       <PageHeader
-        title="Mon agenda"
-        subtitle="Vos cours, vos activités, les réunions et les sessions de travail planifiées par vos groupes."
+        title={t("nav_agenda")}
+        subtitle={t("agenda_sub")}
         actions={<>
           <input ref={fileRef} type="file" accept=".ics,text/calendar" className="hidden"
             onChange={(e) => { const f = e.target.files?.[0]; if (f) importIcs.mutate(f); e.target.value = ""; }} />
           <Button variant="secondary" onClick={() => fileRef.current?.click()} loading={importIcs.isPending}>
-            <Upload className="h-4 w-4" /> Importer mon EDT (.ics)
+            <Upload className="h-4 w-4" /> {t("import_ics")}
           </Button>
-          <Button onClick={newEvent}><CalendarPlus className="h-4 w-4" /> Nouvel événement</Button>
+          <Button onClick={newEvent}><CalendarPlus className="h-4 w-4" /> {t("new_event")}</Button>
         </>}
       />
 
       <div className="mb-3 flex flex-wrap gap-3">
         {(Object.keys(KIND) as EventKind[]).map((k) => (
           <span key={k} className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
-            <span className="h-3 w-3 rounded" style={{ backgroundColor: KIND[k].color }} /> {KIND[k].label}
+            <span className="h-3 w-3 rounded" style={{ backgroundColor: KIND[k].color }} /> {t(KIND[k].label)}
           </span>
         ))}
       </div>
@@ -102,9 +110,13 @@ export default function Agenda() {
       <Card className="p-3 sm:p-4">
         <FullCalendar
           plugins={[timeGridPlugin, dayGridPlugin, interactionPlugin]}
-          locale={frLocale}
+          locale={FC_LOCALES[lang]}
           initialView={window.innerWidth < 768 ? "timeGridDay" : "timeGridWeek"}
           headerToolbar={{ left: "prev,next today", center: "title", right: "timeGridDay,timeGridWeek,dayGridMonth" }}
+          views={{
+            timeGridWeek: { titleFormat: DMY, dayHeaderFormat: { weekday: "short", day: "2-digit", month: "2-digit" } },
+            timeGridDay: { titleFormat: { weekday: "long", ...DMY }, dayHeaderFormat: { weekday: "long", ...DMY } },
+          }}
           height="72vh"
           slotMinTime="07:30:00"
           slotMaxTime="22:00:00"
@@ -129,7 +141,7 @@ export default function Agenda() {
           {selected.kind !== "tache" && (
             <Button variant="ghost" className="mr-auto text-rose-600 hover:bg-rose-50" loading={remove.isPending}
               onClick={() => remove.mutate(selected.id)}>
-              <Trash2 className="h-4 w-4" /> Supprimer
+              <Trash2 className="h-4 w-4" /> {t("delete")}
             </Button>
           )}
           {(selected.kind === "perso" || selected.kind === "cours") && (
@@ -137,68 +149,68 @@ export default function Agenda() {
               const s = new Date(selected.start), e = new Date(selected.end);
               setDraft({ id: selected.id, title: selected.title, date: toDateInput(s), start: toTimeInput(s), end: toTimeInput(e), kind: selected.kind, location: selected.location ?? "" });
               setSelected(null);
-            }}>Modifier</Button>
+            }}>{t("edit")}</Button>
           )}
-          <Button onClick={() => setSelected(null)}>Fermer</Button>
+          <Button onClick={() => setSelected(null)}>{t("close")}</Button>
         </>}>
         {selected && (
           <div className="space-y-3 text-sm">
             <span className="inline-flex rounded-full px-2 py-0.5 text-xs font-semibold"
               style={{ backgroundColor: KIND[selected.kind].bg, color: KIND[selected.kind].color }}>
-              {KIND[selected.kind].label}
+              {t(KIND[selected.kind].label)}
             </span>
             <p className="capitalize text-slate-700">{fmtDayLong(selected.start)} · {fmtTime(selected.start)} – {fmtTime(selected.end)}</p>
             {selected.location && <p className="flex items-center gap-1.5 text-slate-600"><MapPin className="h-4 w-4" />{selected.location}</p>}
             {selected.kind === "tache" && (
               <p className="rounded-lg bg-amber-50 p-3 text-amber-800">
-                Session de travail posée automatiquement par le rétroplanning.{" "}
-                {selected.group_id && <Link className="font-semibold underline" to={`/groupes/${selected.group_id}`}>Voir le groupe</Link>}
+                {t("task_session_note")}{" "}
+                {selected.group_id && <Link className="font-semibold underline" to={`/groupes/${selected.group_id}`}>{t("see_group")}</Link>}
               </p>
             )}
             {selected.kind === "reunion" && selected.group_id && (
-              <Link className="font-semibold text-brand-600 hover:underline" to={`/groupes/${selected.group_id}`}>Voir le groupe →</Link>
+              <Link className="font-semibold text-brand-600 hover:underline" to={`/groupes/${selected.group_id}`}>{t("see_group_arrow")}</Link>
             )}
           </div>
         )}
       </Modal>
 
       {/* Création / édition */}
-      <Modal open={!!draft} onClose={() => setDraft(null)} title={draft?.id ? "Modifier l'événement" : "Nouvel événement"}
+      <Modal open={!!draft} onClose={() => setDraft(null)} title={draft?.id ? t("edit_event") : t("new_event")}
         footer={<>
-          <Button variant="secondary" onClick={() => setDraft(null)}>Annuler</Button>
-          <Button form="event-form" type="submit" loading={save.isPending}>Enregistrer</Button>
+          <Button variant="secondary" onClick={() => setDraft(null)}>{t("cancel")}</Button>
+          <Button form="event-form" type="submit" loading={save.isPending}>{t("save")}</Button>
         </>}>
         {draft && (
           <form id="event-form" className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate(draft); }}>
             <div>
-              <label className="label">Titre</label>
-              <input className="input" autoFocus required value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} placeholder="Sport, job, révisions…" />
+              <label className="label">{t("title")}</label>
+              <input className="input" autoFocus required value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} placeholder={t("title_ph")} />
             </div>
             <div className="grid grid-cols-3 gap-2">
               <div className="col-span-3 sm:col-span-1">
-                <label className="label">Date</label>
+                <label className="label">{t("date")}</label>
                 <input type="date" className="input" required value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} />
               </div>
               <div>
-                <label className="label">Début</label>
+                <label className="label">{t("start")}</label>
                 <input type="time" className="input" required value={draft.start} onChange={(e) => setDraft({ ...draft, start: e.target.value })} />
               </div>
               <div>
-                <label className="label">Fin</label>
+                <label className="label">{t("end")}</label>
                 <input type="time" className="input" required value={draft.end} onChange={(e) => setDraft({ ...draft, end: e.target.value })} />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="label">Type</label>
+                <label className="label">{t("type")}</label>
                 <select className="input" value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value as EventKind })}>
-                  <option value="perso">Perso</option>
-                  <option value="cours">Cours</option>
+                  <option value="perso">{t("kind_perso")}</option>
+                  <option value="cours">{t("kind_cours")}</option>
                 </select>
               </div>
               <div>
-                <label className="label">Lieu</label>
-                <input className="input" value={draft.location} onChange={(e) => setDraft({ ...draft, location: e.target.value })} placeholder="Optionnel" />
+                <label className="label">{t("location")}</label>
+                <input className="input" value={draft.location} onChange={(e) => setDraft({ ...draft, location: e.target.value })} placeholder={t("optional")} />
               </div>
             </div>
           </form>

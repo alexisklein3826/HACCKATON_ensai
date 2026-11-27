@@ -20,7 +20,11 @@ export type PlanPreview = { tasks: PlannedTask[]; load: { user_id: number; displ
 export type Health = {
   progress: number; expected_progress: number; weather: "soleil" | "nuageux" | "pluie"; days_left: number;
   members: { user_id: number; display_name: string; color: string; hours_assigned: number; hours_done: number }[];
-  alerts: string[];
+  alerts: Alert[];
+};
+export type Alert = {
+  code: "late" | "unassigned" | "overloaded" | "underloaded" | "behind";
+  params: Record<string, string | number>;
 };
 export type FileItem = {
   id: number; group_id: number; subject: string; filename: string; content_type: string; size: number;
@@ -77,6 +81,8 @@ export const api = {
   register: (username: string, password: string, display_name: string) =>
     request<Auth>("/auth/register", { body: { username, password, display_name } }),
   me: () => request<User>("/auth/me"),
+  changePassword: (current_password: string, new_password: string) =>
+    request<void>("/auth/change-password", { body: { current_password, new_password } }),
 
   events: {
     list: (start?: string, end?: string) => request<CalEvent[]>(`/events${qs({ start, end })}`),
@@ -105,7 +111,7 @@ export const api = {
 
   projects: {
     list: (groupId: number) => request<Project[]>(`/groups/${groupId}/projects`),
-    preview: (groupId: number, p: { title: string; deadline: string; type: ProjectType; total_hours?: number }) =>
+    preview: (groupId: number, p: { title: string; deadline: string; type: ProjectType; total_hours?: number; lang?: string }) =>
       request<PlanPreview>(`/groups/${groupId}/projects/plan-preview`, { body: p }),
     create: (groupId: number, p: { title: string; deadline: string; type: ProjectType; tasks: PlannedTask[] }) =>
       request<Project>(`/groups/${groupId}/projects`, { body: p }),

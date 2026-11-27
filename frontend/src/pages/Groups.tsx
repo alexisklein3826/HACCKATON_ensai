@@ -5,10 +5,12 @@ import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "../api";
 import { AvatarStack, Button, Card, EmptyState, PageHeader, Spinner } from "../components/ui";
+import { useI18n } from "../i18n";
 
 export default function Groups() {
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const { t, tErr } = useI18n();
   const { data: groups, isLoading } = useQuery({ queryKey: ["groups"], queryFn: api.groups.list });
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
@@ -17,47 +19,45 @@ export default function Groups() {
     mutationFn: () => api.groups.create(name),
     onSuccess: (g) => {
       qc.invalidateQueries({ queryKey: ["groups"] });
-      toast.success(`Groupe créé — code d'invitation : ${g.invite_code}`);
+      toast.success(t("group_created", { code: g.invite_code }));
       navigate(`/groupes/${g.id}`);
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(tErr(e)),
   });
   const join = useMutation({
     mutationFn: () => api.groups.join(code),
     onSuccess: (g) => {
       qc.invalidateQueries({ queryKey: ["groups"] });
-      toast.success(`Bienvenue dans « ${g.name} »`);
+      toast.success(t("welcome_group", { name: g.name }));
       navigate(`/groupes/${g.id}`);
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(tErr(e)),
   });
 
   return (
     <>
-      <PageHeader title="Mes groupes" subtitle="Un groupe par projet ou par binôme/trinôme de TD." />
+      <PageHeader title={t("nav_groups")} subtitle={t("groups_sub")} />
 
       <div className="mb-8 grid gap-4 md:grid-cols-2">
         <Card className="p-5">
-          <h3 className="mb-3 flex items-center gap-2 font-semibold text-slate-800"><Plus className="h-4 w-4 text-brand-600" /> Créer un groupe</h3>
+          <h3 className="mb-3 flex items-center gap-2 font-semibold text-slate-800"><Plus className="h-4 w-4 text-brand-600" /> {t("create_group")}</h3>
           <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); create.mutate(); }}>
-            <input className="input" placeholder="Projet Économétrie — Groupe 7" value={name} onChange={(e) => setName(e.target.value)} required />
-            <Button type="submit" loading={create.isPending}>Créer</Button>
+            <input className="input" placeholder={t("group_name_ph")} value={name} onChange={(e) => setName(e.target.value)} required />
+            <Button type="submit" loading={create.isPending}>{t("create")}</Button>
           </form>
         </Card>
         <Card className="p-5">
-          <h3 className="mb-3 flex items-center gap-2 font-semibold text-slate-800"><Ticket className="h-4 w-4 text-brand-600" /> Rejoindre avec un code</h3>
+          <h3 className="mb-3 flex items-center gap-2 font-semibold text-slate-800"><Ticket className="h-4 w-4 text-brand-600" /> {t("join_with_code")}</h3>
           <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); join.mutate(); }}>
             <input className="input font-mono uppercase tracking-widest" placeholder="ENSAI7" maxLength={6} value={code}
               onChange={(e) => setCode(e.target.value.toUpperCase())} required />
-            <Button type="submit" variant="secondary" loading={join.isPending}>Rejoindre</Button>
+            <Button type="submit" variant="secondary" loading={join.isPending}>{t("join")}</Button>
           </form>
         </Card>
       </div>
 
       {isLoading ? <Spinner /> : !groups?.length ? (
-        <EmptyState icon={<Users className="h-10 w-10" />} title="Aucun groupe pour l'instant">
-          Créez un groupe et partagez son code à vos coéquipiers.
-        </EmptyState>
+        <EmptyState icon={<Users className="h-10 w-10" />} title={t("no_groups_title")}>{t("no_groups_text")}</EmptyState>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {groups.map((g) => (
@@ -67,7 +67,7 @@ export default function Groups() {
                   <h3 className="font-semibold text-slate-900">{g.name}</h3>
                   <ArrowRight className="h-4 w-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-brand-500" />
                 </div>
-                <p className="mt-1 text-xs text-slate-500">{g.members.length} membre(s) · code <span className="font-mono font-semibold">{g.invite_code}</span></p>
+                <p className="mt-1 text-xs text-slate-500">{t("members_code", { n: g.members.length })} <span className="font-mono font-semibold">{g.invite_code}</span></p>
                 <div className="mt-4"><AvatarStack users={g.members} /></div>
               </Card>
             </Link>

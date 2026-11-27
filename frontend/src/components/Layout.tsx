@@ -1,17 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
-import { CalendarDays, LayoutDashboard, LogOut, Users } from "lucide-react";
-import { NavLink, Outlet } from "react-router-dom";
+import { CalendarDays, LayoutDashboard, Settings, Users } from "lucide-react";
+import { Link, NavLink, Outlet } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
-import { Logo, ThemePicker } from "./Logo";
+import { useI18n } from "../i18n";
+import { Logo } from "./Logo";
 import { Avatar } from "./ui";
-
-const NAV = [
-  { to: "/", label: "Tableau de bord", icon: LayoutDashboard, end: true },
-  { to: "/agenda", label: "Mon agenda", icon: CalendarDays, end: false },
-  { to: "/groupes", label: "Mes groupes", icon: Users, end: true },
-];
 
 const linkCls = ({ isActive }: { isActive: boolean }) =>
   clsx(
@@ -20,8 +15,14 @@ const linkCls = ({ isActive }: { isActive: boolean }) =>
   );
 
 export default function Layout() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
+  const { t } = useI18n();
   const { data: groups } = useQuery({ queryKey: ["groups"], queryFn: api.groups.list });
+  const NAV = [
+    { to: "/", label: t("nav_dashboard"), icon: LayoutDashboard, end: true },
+    { to: "/agenda", label: t("nav_agenda"), icon: CalendarDays, end: false },
+    { to: "/groupes", label: t("nav_groups"), icon: Users, end: true },
+  ];
 
   return (
     <div className="min-h-screen md:flex">
@@ -31,7 +32,7 @@ export default function Layout() {
           <Logo className="h-9 w-9" />
           <div>
             <p className="font-head text-[17px] font-bold leading-tight text-slate-900">Confluence</p>
-            <p className="text-[11px] leading-tight text-slate-500">Copilote des projets de groupe</p>
+            <p className="text-[11px] leading-tight text-slate-500">{t("app_tagline")}</p>
           </div>
         </div>
         <nav className="space-y-1">
@@ -42,8 +43,8 @@ export default function Layout() {
           ))}
         </nav>
         {!!groups?.length && (
-          <div className="mt-6">
-            <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Groupes</p>
+          <div className="mt-6 min-h-0 overflow-y-auto">
+            <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{t("sidebar_groups")}</p>
             <div className="space-y-0.5">
               {groups.map((g) => (
                 <NavLink key={g.id} to={`/groupes/${g.id}`} className={linkCls}>
@@ -54,16 +55,17 @@ export default function Layout() {
             </div>
           </div>
         )}
-        <ThemePicker className="mt-auto mb-2" />
-        <div className="flex items-center gap-3 rounded-lg border border-slate-200 p-2.5">
+        <div className="mt-auto flex items-center gap-3 rounded-lg border border-slate-200 p-2.5">
           {user && <Avatar user={user} />}
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold text-slate-800">{user?.display_name}</p>
             <p className="truncate text-xs text-slate-500">@{user?.username}</p>
           </div>
-          <button onClick={logout} title="Se déconnecter" className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
-            <LogOut className="h-4 w-4" />
-          </button>
+          <NavLink to="/parametres" title={t("nav_settings")}
+            className={({ isActive }) => clsx("rounded-md p-1.5 transition",
+              isActive ? "bg-brand-50 text-brand-700" : "text-slate-400 hover:bg-slate-100 hover:text-slate-700")}>
+            <Settings className="h-4 w-4" />
+          </NavLink>
         </div>
       </aside>
 
@@ -73,10 +75,9 @@ export default function Layout() {
           <div className="flex items-center gap-2 font-head font-bold text-slate-900">
             <Logo className="h-7 w-7" /> Confluence
           </div>
-          <div className="flex items-center gap-1">
-            <ThemePicker up={false} className="[&>button>span]:hidden" />
-            <button onClick={logout} className="p-2 text-slate-500" title="Se déconnecter"><LogOut className="h-5 w-5" /></button>
-          </div>
+          <Link to="/parametres" className="flex items-center gap-2 rounded-lg p-1 text-slate-500" title={t("nav_settings")}>
+            {user && <Avatar user={user} size={6} />} <Settings className="h-5 w-5" />
+          </Link>
         </div>
         <nav className="flex gap-1 overflow-x-auto px-2 pb-2">
           {NAV.map(({ to, label, icon: Icon, end }) => (

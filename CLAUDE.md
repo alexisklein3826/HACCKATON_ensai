@@ -6,7 +6,7 @@
   **rétroplanning auto** équitable, **créneaux communs** + « Créer la réunion », météo/équité du projet.
 - Plan complet : voir `docs/DECISIONS.md` ; contrat d'API : `docs/API.md` (source de vérité front/back).
 - Backend `backend/` : FastAPI + SQLModel/SQLite, JWT. Logique métier pure dans `app/services/` (slots, planner, ics).
-- Frontend `frontend/` : React + Vite + TS + Tailwind, FullCalendar, TanStack Query.
+- Frontend `frontend/` : React + Vite + TS + Tailwind, FullCalendar, TanStack Query. Textes UI : toujours via `t("cle")` de `src/i18n.tsx` (ajouter la clé en fr, en, es). Dates : helpers de `src/lib/dates.ts` (jj/mm/aaaa).
 - Windows, Python : `C:\Users\alexi\AppData\Local\Programs\Python\Python312\python.exe` (pas dans le PATH).
 
 ## Commandes

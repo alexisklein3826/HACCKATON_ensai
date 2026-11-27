@@ -6,12 +6,14 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { api, type Group, type PlannedTask, type ProjectType } from "../../api";
 import { Avatar, Button, Card } from "../../components/ui";
+import { useI18n } from "../../i18n";
 import { PROJECT_TYPES } from "../../lib/constants";
-import { addDays, fmtDay, fromInputs, toDateInput, toLocalISO } from "../../lib/dates";
+import { addDays, fmtDate, fmtDay, fromInputs, toDateInput, toLocalISO } from "../../lib/dates";
 
 export default function PlannerTab({ group }: { group: Group }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const { t, tErr, lang } = useI18n();
   const [title, setTitle] = useState("");
   const [type, setType] = useState<ProjectType>("rapport");
   const [date, setDate] = useState(toDateInput(addDays(new Date(), 14)));
@@ -23,10 +25,10 @@ export default function PlannerTab({ group }: { group: Group }) {
 
   const preview = useMutation({
     mutationFn: () => api.projects.preview(group.id, {
-      title, type, deadline: deadline(), total_hours: hours ? Number(hours) : undefined,
+      title, type, deadline: deadline(), total_hours: hours ? Number(hours) : undefined, lang,
     }),
     onSuccess: (r) => setTasks(r.tasks),
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(tErr(e)),
   });
 
   const create = useMutation({
@@ -34,76 +36,74 @@ export default function PlannerTab({ group }: { group: Group }) {
     onSuccess: (p) => {
       qc.invalidateQueries({ queryKey: ["projects", group.id] });
       qc.invalidateQueries({ queryKey: ["events"] });
-      toast.success("Planning validé : les sessions de travail sont dans les agendas de chacun 🎉");
+      toast.success(t("plan_validated"));
       navigate(`/projets/${p.id}`);
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(tErr(e)),
   });
 
   // Charge par membre, recalculée à chaque réassignation
   const load = useMemo(() => {
     const m = new Map(group.members.map((u) => [u.id, 0]));
-    tasks?.forEach((t) => t.assignee_id != null && m.set(t.assignee_id, (m.get(t.assignee_id) ?? 0) + t.est_hours));
+    tasks?.forEach((x) => x.assignee_id != null && m.set(x.assignee_id, (m.get(x.assignee_id) ?? 0) + x.est_hours));
     return m;
   }, [tasks, group.members]);
   const maxLoad = Math.max(1, ...load.values());
-  const totalHours = tasks?.reduce((s, t) => s + t.est_hours, 0) ?? 0;
+  const totalHours = tasks?.reduce((s, x) => s + x.est_hours, 0) ?? 0;
 
   const phases = useMemo(() => {
-    const out: { phase: string; items: { t: PlannedTask; i: number }[] }[] = [];
-    tasks?.forEach((t, i) => {
+    const out: { phase: string; items: { task: PlannedTask; i: number }[] }[] = [];
+    tasks?.forEach((task, i) => {
       const last = out[out.length - 1];
-      if (last && last.phase === t.phase) last.items.push({ t, i });
-      else out.push({ phase: t.phase, items: [{ t, i }] });
+      if (last && last.phase === task.phase) last.items.push({ task, i });
+      else out.push({ phase: task.phase, items: [{ task, i }] });
     });
     return out;
   }, [tasks]);
 
   const reassign = (i: number, assignee: string) =>
-    setTasks((prev) => prev!.map((t, j) => (j === i ? { ...t, assignee_id: assignee ? Number(assignee) : null } : t)));
+    setTasks((prev) => prev!.map((x, j) => (j === i ? { ...x, assignee_id: assignee ? Number(assignee) : null } : x)));
 
   if (!tasks) {
     return (
       <Card className="mx-auto max-w-2xl p-6">
-        <h3 className="flex items-center gap-2 text-lg font-semibold text-slate-900"><Sparkles className="h-5 w-5 text-brand-600" /> Nouveau rétroplanning</h3>
-        <p className="mt-1 text-sm text-slate-500">
-          Confluence découpe le projet en étapes, les répartit entre les {group.members.length} membres selon leur charge,
-          puis pose des sessions de travail dans leurs créneaux libres.
-        </p>
+        <h3 className="flex items-center gap-2 text-lg font-semibold text-slate-900"><Sparkles className="h-5 w-5 text-brand-600" /> {t("planner_title")}</h3>
+        <p className="mt-1 text-sm text-slate-500">{t("planner_sub", { n: group.members.length })}</p>
         <form className="mt-6 space-y-5" onSubmit={(e) => { e.preventDefault(); preview.mutate(); }}>
           <div>
-            <label className="label">Nom du projet</label>
-            <input className="input" required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Rapport d'économétrie" />
+            <label className="label">{t("project_name")}</label>
+            <input className="input" required value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("project_name_ph")} />
           </div>
           <div>
-            <label className="label">Type de rendu</label>
+            <label className="label">{t("deliverable_type")}</label>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {(Object.keys(PROJECT_TYPES) as ProjectType[]).map((k) => (
                 <button type="button" key={k} onClick={() => setType(k)}
                   className={clsx("rounded-xl border p-3 text-left transition",
                     type === k ? "border-brand-500 bg-brand-50 ring-2 ring-brand-500/20" : "border-slate-200 hover:border-slate-300")}>
                   <div className="text-xl">{PROJECT_TYPES[k].emoji}</div>
-                  <div className="mt-1 text-sm font-semibold text-slate-800">{PROJECT_TYPES[k].label}</div>
-                  <div className="text-xs text-slate-500">{PROJECT_TYPES[k].desc}</div>
+                  <div className="mt-1 text-sm font-semibold text-slate-800">{t(PROJECT_TYPES[k].label)}</div>
+                  <div className="text-xs text-slate-500">{t(PROJECT_TYPES[k].desc)}</div>
                 </button>
               ))}
             </div>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
             <div>
-              <label className="label">Date de rendu</label>
+              <label className="label">{t("due_date")}</label>
               <input type="date" className="input" required value={date} min={toDateInput(new Date())} onChange={(e) => setDate(e.target.value)} />
+              <p className="mt-1 text-xs capitalize text-slate-500">{date && fmtDay(fromInputs(date, "12:00"))}</p>
             </div>
             <div>
-              <label className="label">Heure limite</label>
+              <label className="label">{t("due_time")}</label>
               <input type="time" className="input" required value={time} onChange={(e) => setTime(e.target.value)} />
             </div>
             <div>
-              <label className="label">Charge totale (h)</label>
-              <input type="number" min={1} max={500} className="input" value={hours} onChange={(e) => setHours(e.target.value)} placeholder="Auto" />
+              <label className="label">{t("total_hours")}</label>
+              <input type="number" min={1} max={500} className="input" value={hours} onChange={(e) => setHours(e.target.value)} placeholder={t("auto")} />
             </div>
           </div>
-          <Button type="submit" className="w-full" loading={preview.isPending}><Sparkles className="h-4 w-4" /> Générer le planning</Button>
+          <Button type="submit" className="w-full" loading={preview.isPending}><Sparkles className="h-4 w-4" /> {t("generate")}</Button>
         </form>
       </Card>
     );
@@ -115,13 +115,11 @@ export default function PlannerTab({ group }: { group: Group }) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-lg font-semibold text-slate-900">{title}</h3>
-            <p className="text-sm text-slate-500">
-              {tasks.length} tâches · {totalHours} h · rendu le {fmtDay(deadline())} — ajustez les responsables puis validez.
-            </p>
+            <p className="text-sm text-slate-500">{t("plan_summary", { n: tasks.length, h: totalHours, date: fmtDate(deadline()) })}</p>
           </div>
           <div className="flex gap-2">
-            <Button variant="ghost" onClick={() => setTasks(null)}><ArrowLeft className="h-4 w-4" /> Modifier</Button>
-            <Button variant="secondary" onClick={() => preview.mutate()} loading={preview.isPending}><RefreshCw className="h-4 w-4" /> Regénérer</Button>
+            <Button variant="ghost" onClick={() => setTasks(null)}><ArrowLeft className="h-4 w-4" /> {t("edit")}</Button>
+            <Button variant="secondary" onClick={() => preview.mutate()} loading={preview.isPending}><RefreshCw className="h-4 w-4" /> {t("regenerate")}</Button>
           </div>
         </div>
 
@@ -132,22 +130,22 @@ export default function PlannerTab({ group }: { group: Group }) {
                 <span className="mr-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-brand-600 text-[11px] text-onbrand">{pi + 1}</span>
                 {phase}
               </p>
-              <p className="text-xs text-slate-500">{fmtDay(items[0].t.start)} → {fmtDay(items[0].t.due)}</p>
+              <p className="text-xs text-slate-500">{fmtDate(items[0].task.start)} → {fmtDate(items[0].task.due)}</p>
             </div>
             <ul className="divide-y divide-slate-100">
-              {items.map(({ t, i }) => {
-                const assignee = group.members.find((m) => m.id === t.assignee_id);
+              {items.map(({ task, i }) => {
+                const assignee = group.members.find((m) => m.id === task.assignee_id);
                 return (
                   <li key={i} className="flex flex-wrap items-center gap-3 px-4 py-3">
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-slate-800">{t.title}</p>
-                      <p className="text-xs text-slate-500">{t.est_hours} h</p>
+                      <p className="text-sm font-medium text-slate-800">{task.title}</p>
+                      <p className="text-xs text-slate-500">{task.est_hours} h</p>
                     </div>
                     <div className="flex items-center gap-2">
                       {assignee ? <Avatar user={assignee} size={6} /> : <span className="h-6 w-6 rounded-full bg-slate-200" />}
-                      <select className="input w-44 py-1.5" value={t.assignee_id ?? ""} onChange={(e) => reassign(i, e.target.value)}
-                        aria-label={`Responsable de ${t.title}`}>
-                        <option value="">— Personne —</option>
+                      <select className="input w-44 py-1.5" value={task.assignee_id ?? ""} onChange={(e) => reassign(i, e.target.value)}
+                        aria-label={t("responsible_of", { title: task.title })}>
+                        <option value="">{t("nobody")}</option>
                         {group.members.map((m) => <option key={m.id} value={m.id}>{m.display_name}</option>)}
                       </select>
                     </div>
@@ -161,8 +159,8 @@ export default function PlannerTab({ group }: { group: Group }) {
 
       <div className="lg:sticky lg:top-6 lg:self-start">
         <Card className="p-5">
-          <h4 className="text-sm font-semibold text-slate-800">Charge par membre</h4>
-          <p className="mb-4 text-xs text-slate-500">Mise à jour en direct quand vous réassignez.</p>
+          <h4 className="text-sm font-semibold text-slate-800">{t("load_per_member")}</h4>
+          <p className="mb-4 text-xs text-slate-500">{t("load_live")}</p>
           <div className="space-y-3">
             {group.members.map((m) => {
               const h = load.get(m.id) ?? 0;
@@ -180,9 +178,9 @@ export default function PlannerTab({ group }: { group: Group }) {
             })}
           </div>
           <Button className="mt-6 w-full" onClick={() => create.mutate()} loading={create.isPending}>
-            <CheckCircle2 className="h-4 w-4" /> Valider le planning
+            <CheckCircle2 className="h-4 w-4" /> {t("validate_plan")}
           </Button>
-          <p className="mt-2 text-center text-xs text-slate-500">Les sessions de travail seront ajoutées aux agendas.</p>
+          <p className="mt-2 text-center text-xs text-slate-500">{t("validate_note")}</p>
         </Card>
       </div>
     </div>

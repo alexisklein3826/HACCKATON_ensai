@@ -8,6 +8,7 @@ import GroupPage from "./pages/GroupPage";
 import Groups from "./pages/Groups";
 import Login from "./pages/Login";
 import ProjectPage from "./pages/ProjectPage";
+import Settings from "./pages/Settings";
 
 export default function App() {
   const { user, loading } = useAuth();
@@ -28,6 +29,7 @@ export default function App() {
         <Route path="groupes" element={<Groups />} />
         <Route path="groupes/:groupId" element={<GroupPage />} />
         <Route path="projets/:projectId" element={<ProjectPage />} />
+        <Route path="parametres" element={<Settings />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

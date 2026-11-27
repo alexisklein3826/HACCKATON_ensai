@@ -1,0 +1,111 @@
+import { useMutation } from "@tanstack/react-query";
+import clsx from "clsx";
+import { Check, KeyRound, Languages, LogOut, Palette, UserRound } from "lucide-react";
+import { useState, type FormEvent, type ReactNode } from "react";
+import { toast } from "sonner";
+import { api } from "../api";
+import { useAuth } from "../auth";
+import { ThemeGrid } from "../components/Logo";
+import { Avatar, Button, Card, PageHeader } from "../components/ui";
+import { LANGS, useI18n } from "../i18n";
+
+function Section({ icon, title, sub, children }: { icon: ReactNode; title: string; sub?: string; children: ReactNode }) {
+  return (
+    <Card className="p-5 sm:p-6">
+      <div className="mb-4 flex items-start gap-3">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700">{icon}</span>
+        <div>
+          <h2 className="font-semibold text-slate-900">{title}</h2>
+          {sub && <p className="text-sm text-slate-500">{sub}</p>}
+        </div>
+      </div>
+      {children}
+    </Card>
+  );
+}
+
+export default function Settings() {
+  const { user, logout } = useAuth();
+  const { t, tErr, lang, setLang } = useI18n();
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [confirm, setConfirm] = useState("");
+
+  const change = useMutation({
+    mutationFn: () => api.changePassword(current, next),
+    onSuccess: () => { toast.success(t("password_changed")); setCurrent(""); setNext(""); setConfirm(""); },
+    onError: (e) => toast.error(tErr(e)),
+  });
+
+  const mismatch = confirm.length > 0 && next !== confirm;
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    if (next.length < 6) return toast.error(t("password_too_short"));
+    if (next !== confirm) return toast.error(t("passwords_mismatch"));
+    change.mutate();
+  }
+
+  return (
+    <>
+      <PageHeader title={t("nav_settings")} subtitle={t("settings_sub")} />
+      <div className="grid gap-6">
+        <Section icon={<UserRound className="h-4 w-4" />} title={t("profile")}>
+          {user && (
+            <div className="flex items-center gap-4">
+              <Avatar user={user} size={10} />
+              <div>
+                <p className="font-semibold text-slate-900">{user.display_name}</p>
+                <p className="text-sm text-slate-500">@{user.username}</p>
+              </div>
+            </div>
+          )}
+        </Section>
+
+        <Section icon={<Palette className="h-4 w-4" />} title={t("appearance")} sub={t("appearance_sub")}>
+          <ThemeGrid />
+        </Section>
+
+        <Section icon={<Languages className="h-4 w-4" />} title={t("language")} sub={t("language_sub")}>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {LANGS.map((l) => (
+              <button key={l.id} onClick={() => setLang(l.id)}
+                className={clsx("flex items-center gap-3 rounded-xl border p-3 text-left transition",
+                  l.id === lang ? "border-brand-500 bg-brand-50 ring-2 ring-brand-500/20" : "border-slate-200 hover:border-slate-300 hover:bg-slate-100")}>
+                <span className="text-2xl">{l.flag}</span>
+                <span className="flex-1 text-sm font-semibold text-slate-800">{l.label}</span>
+                {l.id === lang && <Check className="h-4 w-4 text-brand-600" />}
+              </button>
+            ))}
+          </div>
+        </Section>
+
+        <Section icon={<KeyRound className="h-4 w-4" />} title={t("security")} sub={t("change_password")}>
+          <form onSubmit={submit} className="grid max-w-md gap-3">
+            <div>
+              <label className="label" htmlFor="cur">{t("current_password")}</label>
+              <input id="cur" type="password" className="input" autoComplete="current-password" required
+                value={current} onChange={(e) => setCurrent(e.target.value)} />
+            </div>
+            <div>
+              <label className="label" htmlFor="new">{t("new_password")}</label>
+              <input id="new" type="password" className="input" autoComplete="new-password" required minLength={6}
+                value={next} onChange={(e) => setNext(e.target.value)} />
+              <p className="mt-1 text-xs text-slate-500">{t("password_too_short")}</p>
+            </div>
+            <div>
+              <label className="label" htmlFor="conf">{t("confirm_password")}</label>
+              <input id="conf" type="password" className={clsx("input", mismatch && "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20")}
+                autoComplete="new-password" required value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+              {mismatch && <p className="mt-1 text-xs text-rose-600">{t("passwords_mismatch")}</p>}
+            </div>
+            <Button type="submit" className="justify-self-start" loading={change.isPending} disabled={mismatch}>{t("update_password")}</Button>
+          </form>
+        </Section>
+
+        <Section icon={<LogOut className="h-4 w-4" />} title={t("session")} sub={t("logout_sub")}>
+          <Button variant="danger" onClick={logout}><LogOut className="h-4 w-4" /> {t("logout")}</Button>
+        </Section>
+      </div>
+    </>
+  );
+}

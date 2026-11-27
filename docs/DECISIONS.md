@@ -13,3 +13,6 @@ Format : `- AAAA-MM-JJ HH:MM [pseudo] décision — raison`
 - 2026-11-27 [alexisklein3826] Node 22 portable (MSI bloqué) dans %LOCALAPPDATA%\Programs\node, ajouté au PATH ; lancement via start.ps1
 - 2026-11-27 [alexisklein3826] Renommage GroupPilot → Confluence ; logo « delta » (C de 3 arcs concentriques dans un carré arrondi) — DA fleuve, sérieuse
 - 2026-11-27 [alexisklein3826] 5 DA sélectionnables (Nuit fluviale par défaut, Lagune, Estuaire, Forêt & rivière, Glacier) via src/theme.tsx + variables CSS, choix mémorisé dans le navigateur — jamais de couleur codée en dur
+- 2026-11-27 [alexisklein3826] i18n FR/EN/ES (src/i18n.tsx, clés typées) ; dates affichées en jj/mm/aaaa ; tâches du rétroplanning générées dans la langue de l'utilisateur ; alertes météo renvoyées en {code, params}
+- 2026-11-27 [alexisklein3826] Page Paramètres (/parametres, roue à côté du compte) : apparence, langue, changement de mot de passe, déconnexion
+- 2026-11-27 [alexisklein3826] Cache Vite déplacé hors OneDrive (%LOCALAPPDATA%\vite-cache) — OneDrive verrouillait les fichiers (crash EPERM)
