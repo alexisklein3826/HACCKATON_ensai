@@ -21,7 +21,10 @@ export type TaskStatus = "todo" | "doing" | "done";
 export type PlannedTask = {
   title: string; phase: string; est_hours: number; assignee_id: number | null; start: string; due: string; order: number;
 };
-export type Task = PlannedTask & { id: number; project_id: number; status: TaskStatus; skill?: Skill | null };
+export type Task = PlannedTask & {
+  id: number; project_id: number; status: TaskStatus; skill?: Skill | null;
+  members?: number[]; comments_count?: number; // co-équipiers en plus du responsable, nb de commentaires
+};
 export type Project = {
   id: number; group_id: number; title: string; deadline: string; type: ProjectType; created_at: string; tasks: Task[];
   status?: "draft" | "active"; created_by?: number | null;
@@ -247,10 +250,11 @@ export type ChatMessage = {
   deleted: boolean; pinned: boolean; pinned_by: string | null;
   reply_to: { id: number; author: string; excerpt: string } | null; mentions_me: boolean;
 };
-export type NotificationKind = "mention" | "reply" | "pin" | "channel" | "meeting";
+export type NotificationKind = "mention" | "reply" | "pin" | "channel" | "meeting" | "task_mention" | "task_comment" | "task_join" | "poll";
 export type AppNotification = {
   id: number; kind: NotificationKind; actor: User | null; project_id: number | null; project_title: string | null; group_id: number | null;
   channel_id: number | null; channel_name: string | null; message_id: number | null; excerpt: string;
+  task_id?: number | null; poll_id?: number | null;
   created_at: string; read: boolean;
 };
 export type NotificationsSummary = {
@@ -277,4 +281,24 @@ export const chatApi = {
 export const notifApi = {
   summary: () => request<NotificationsSummary>("/notifications"),
   read: (ids?: number[]) => request<void>("/notifications/read", { body: { ids: ids ?? null } }),
+};
+
+// --- Collaboration : commentaires de tâche, tâches à plusieurs, sondages ---------
+export type TaskComment = { id: number; task_id: number; author: User; body: string; created_at: string };
+export type Poll = {
+  id: number; project_id: number; author: User; question: string; multiple: boolean; closed: boolean; created_at: string;
+  options: { id: number; label: string; voters: User[] }[]; my_votes: number[]; voters_count: number; members_count: number;
+};
+export const collabApi = {
+  comments: (taskId: number) => request<TaskComment[]>(`/tasks/${taskId}/comments`),
+  addComment: (taskId: number, body: string) => request<TaskComment>(`/tasks/${taskId}/comments`, { body: { body } }),
+  deleteComment: (id: number) => request<void>(`/comments/${id}`, { method: "DELETE" }),
+  join: (taskId: number) => request<Task>(`/tasks/${taskId}/join`, { method: "POST" }),
+  leave: (taskId: number) => request<Task>(`/tasks/${taskId}/join`, { method: "DELETE" }),
+  polls: (projectId: number) => request<Poll[]>(`/projects/${projectId}/polls`),
+  createPoll: (projectId: number, p: { question: string; options: string[]; multiple: boolean }) =>
+    request<Poll>(`/projects/${projectId}/polls`, { body: p }),
+  vote: (pollId: number, optionIds: number[]) => request<Poll>(`/polls/${pollId}/vote`, { body: { option_ids: optionIds } }),
+  closePoll: (pollId: number) => request<Poll>(`/polls/${pollId}/close`, { method: "POST" }),
+  deletePoll: (pollId: number) => request<void>(`/polls/${pollId}`, { method: "DELETE" }),
 };

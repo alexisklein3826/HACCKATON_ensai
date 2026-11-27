@@ -199,6 +199,8 @@ class Notification(SQLModel, table=True):
     project_id: Optional[int] = Field(default=None, foreign_key="projects.id")
     channel_id: Optional[int] = Field(default=None, foreign_key="channels.id")
     message_id: Optional[int] = Field(default=None, foreign_key="messages.id")
+    task_id: Optional[int] = Field(default=None, foreign_key="tasks.id")  # commentaire de tâche
+    poll_id: Optional[int] = Field(default=None, foreign_key="polls.id")  # sondage
     excerpt: str = ""
     created_at: datetime = Field(default_factory=datetime.now, index=True)
     read: bool = False
@@ -213,3 +215,46 @@ class PushSubscription(SQLModel, table=True):
     p256dh: str
     auth: str
     created_at: datetime = Field(default_factory=datetime.now)
+
+
+class TaskMember(SQLModel, table=True):
+    """Personnes en plus du responsable qui travaillent sur une tâche."""
+    __tablename__ = "task_members"
+    task_id: int = Field(foreign_key="tasks.id", primary_key=True)
+    user_id: int = Field(foreign_key="users.id", primary_key=True)
+
+
+class TaskComment(SQLModel, table=True):
+    __tablename__ = "task_comments"
+    id: Optional[int] = Field(default=None, primary_key=True)
+    task_id: int = Field(foreign_key="tasks.id", index=True)
+    author_id: int = Field(foreign_key="users.id")
+    body: str
+    created_at: datetime = Field(default_factory=datetime.now)
+
+
+class Poll(SQLModel, table=True):
+    """Sondage d'un projet de groupe."""
+    __tablename__ = "polls"
+    id: Optional[int] = Field(default=None, primary_key=True)
+    project_id: int = Field(foreign_key="projects.id", index=True)
+    author_id: int = Field(foreign_key="users.id")
+    question: str
+    multiple: bool = False
+    closed: bool = False
+    created_at: datetime = Field(default_factory=datetime.now)
+
+
+class PollOption(SQLModel, table=True):
+    __tablename__ = "poll_options"
+    id: Optional[int] = Field(default=None, primary_key=True)
+    poll_id: int = Field(foreign_key="polls.id", index=True)
+    label: str
+    order: int = 0
+
+
+class PollVote(SQLModel, table=True):
+    __tablename__ = "poll_votes"
+    option_id: int = Field(foreign_key="poll_options.id", primary_key=True)
+    user_id: int = Field(foreign_key="users.id", primary_key=True)
+    poll_id: int = Field(foreign_key="polls.id", index=True)

@@ -344,7 +344,8 @@ def notifications(session: SessionDep, user: CurrentUser, limit: int = 30):
         items.append(NotificationOut(
             id=n.id, kind=n.kind, actor=user_read(actor) if actor else None, project_id=n.project_id,
             project_title=p.title if p else None, group_id=p.group_id if p else None, channel_id=n.channel_id, channel_name=c.name if c else None,
-            message_id=n.message_id, excerpt=n.excerpt, created_at=n.created_at, read=n.read))
+            message_id=n.message_id, task_id=n.task_id, poll_id=n.poll_id,
+            excerpt=n.excerpt, created_at=n.created_at, read=n.read))
     unread_notifs = session.exec(select(func.count()).select_from(Notification).where(
         Notification.user_id == user.id, Notification.read == False)).one()  # noqa: E712
 

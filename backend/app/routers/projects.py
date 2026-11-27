@@ -5,7 +5,8 @@ from fastapi import APIRouter, HTTPException
 from sqlmodel import Session, select
 
 from app.deps import CurrentUser, SessionDep, group_members, require_member
-from app.models import Event, Project, ProjectAnswer, Task, User, UserProfile, not_declined
+from app.models import (Event, Poll, PollOption, PollVote, Project, ProjectAnswer, Task, TaskComment, TaskMember, User,
+                        UserProfile, not_declined)
 from app.routers.profiles import blocked_days, compute_charter, member_contexts, require_ready
 from app.schemas import (AlertOut, AssignIn, AssignOut, ProjectPlanIn, HealthOut, MemberHealth, MemberLoad, PlanIn, PlannedTask,
                          PlanPreview, ProjectCreate, ProjectRead, ProjectType, SuggestedTask, TaskRead, TaskUpdate)
@@ -17,7 +18,7 @@ router = APIRouter(tags=["projets"])
 
 def project_read(session: Session, p: Project) -> ProjectRead:
     tasks = session.exec(select(Task).where(Task.project_id == p.id).order_by(Task.order)).all()
-    return ProjectRead(**p.model_dump(), tasks=[TaskRead(**t.model_dump()) for t in tasks])
+    return ProjectRead(**p.model_dump(), tasks=[task_read(session, t) for t in tasks])
 
 
 def _get_project(session: Session, project_id: int, user: User) -> Project:
@@ -28,36 +29,57 @@ def _get_project(session: Session, project_id: int, user: User) -> Project:
     return p
 
 
+def task_people(session: Session, task: Task) -> list[int]:
+    """Responsable + co-équipiers d'une tâche (sans doublon)."""
+    ids = [task.assignee_id] if task.assignee_id else []
+    for tm in session.exec(select(TaskMember).where(TaskMember.task_id == task.id)).all():
+        if tm.user_id not in ids:
+            ids.append(tm.user_id)
+    return ids
+
+
+def task_read(session: Session, t: Task) -> TaskRead:
+    members = [tm.user_id for tm in session.exec(select(TaskMember).where(TaskMember.task_id == t.id)).all()
+               if tm.user_id != t.assignee_id]
+    n = len(session.exec(select(TaskComment.id).where(TaskComment.task_id == t.id)).all())
+    return TaskRead(**t.model_dump(), members=members, comments_count=n)
+
+
 def schedule_task(session: Session, task: Task, project: Project) -> None:
     """(Re)pose les sessions de travail d'une tâche dans l'agenda de son assigné."""
     for ev in session.exec(select(Event).where(Event.task_id == task.id)):
         session.delete(ev)
     session.flush()
-    if task.assignee_id is None or task.status == "done" or project.status == "draft":
+    if task.status == "done" or project.status == "draft":
+        return
+    people = task_people(session, task)
+    if not people:
         return
     start = max(task.start, datetime.now().replace(second=0, microsecond=0))
     if task.due <= start:
         return
-    busy = [(e.start, e.end) for e in session.exec(
-        select(Event).where(Event.owner_id == task.assignee_id, Event.end > start, Event.start < task.due, not_declined()))]
-    # Préférences de l'assigné : sommeil, créneaux préférés, chronotype, absences, plafond hebdo
-    prefs = prefs_of(session.get(UserProfile, task.assignee_id))
-    answer = session.get(ProjectAnswer, (project.id, task.assignee_id))
-    week_hours: dict = {}
-    for ev in session.exec(select(Event).join(Task, Event.task_id == Task.id).where(
-            Task.project_id == project.id, Event.owner_id == task.assignee_id, Event.task_id != task.id)):
-        wk = ev.start.isocalendar()[:2]
-        week_hours[wk] = week_hours.get(wk, 0.0) + (ev.end - ev.start).total_seconds() / 3600
-    sessions = place_sessions(
-        task.est_hours, start, task.due, busy,
-        allowed=(lambda d: [awake(prefs, d)]) if prefs.has_profile else None,
-        preferred=(lambda d: preferred(prefs, d)) if prefs.has_profile else None,
-        blocked=blocked_days(answer), weekly_cap=answer.max_hours_week if answer else None,
-        week_hours=week_hours, rank=lambda dt: chrono_rank(prefs, dt),
-    )
-    for s, e in sessions:
-        session.add(Event(owner_id=task.assignee_id, title=f"{task.title} · {project.title}", start=s, end=e,
-                          kind="tache", slot_type="groupe", subject=project.title, group_id=project.group_id, task_id=task.id))
+    share = task.est_hours / len(people)  # tâche à plusieurs : les heures sont partagées
+    for uid in people:
+        busy = [(e.start, e.end) for e in session.exec(
+            select(Event).where(Event.owner_id == uid, Event.end > start, Event.start < task.due, not_declined()))]
+        # Préférences de chacun : sommeil, créneaux préférés, chronotype, absences, plafond hebdo
+        prefs = prefs_of(session.get(UserProfile, uid))
+        answer = session.get(ProjectAnswer, (project.id, uid))
+        week_hours: dict = {}
+        for ev in session.exec(select(Event).join(Task, Event.task_id == Task.id).where(
+                Task.project_id == project.id, Event.owner_id == uid, Event.task_id != task.id)):
+            wk = ev.start.isocalendar()[:2]
+            week_hours[wk] = week_hours.get(wk, 0.0) + (ev.end - ev.start).total_seconds() / 3600
+        sessions = place_sessions(
+            share, start, task.due, busy,
+            allowed=(lambda d, p=prefs: [awake(p, d)]) if prefs.has_profile else None,
+            preferred=(lambda d, p=prefs: preferred(p, d)) if prefs.has_profile else None,
+            blocked=blocked_days(answer), weekly_cap=answer.max_hours_week if answer else None,
+            week_hours=week_hours, rank=lambda dt, p=prefs: chrono_rank(p, dt),
+        )
+        for s, e in sessions:
+            session.add(Event(owner_id=uid, title=f"{task.title} · {project.title}", start=s, end=e,
+                              kind="tache", slot_type="groupe", subject=project.title, group_id=project.group_id, task_id=task.id))
 
 
 @router.get("/groups/{group_id}/projects", response_model=list[ProjectRead])
@@ -132,6 +154,8 @@ def delete_project(project_id: int, session: SessionDep, user: CurrentUser):
     for a in session.exec(select(ProjectAnswer).where(ProjectAnswer.project_id == p.id)).all():
         session.delete(a)  # réponses au questionnaire du projet
     from app.routers.chat import purge_project_chat  # discussion du projet (salons, messages, notifications)
+    from app.routers.collab import purge_project_collab  # commentaires, co-équipiers, sondages
+    purge_project_collab(session, p.id)
     purge_project_chat(session, p.id)
     session.delete(p)
     session.commit()
@@ -159,7 +183,7 @@ def update_task(task_id: int, data: TaskUpdate, session: SessionDep, user: Curre
     session.add(task)
     session.commit()
     session.refresh(task)
-    return TaskRead(**task.model_dump())
+    return task_read(session, task)
 
 
 @router.get("/projects/{project_id}/health", response_model=HealthOut)
@@ -183,11 +207,11 @@ def project_health(project_id: int, session: SessionDep, user: CurrentUser):
 
     stats = []
     for m in members:
-        mine = [t for t in tasks if t.assignee_id == m.id]
+        mine = [t for t in tasks if m.id in task_people(session, t)]
         stats.append(MemberHealth(
             user_id=m.id, display_name=m.display_name, color=m.color,
-            hours_assigned=sum(t.est_hours for t in mine),
-            hours_done=sum(t.est_hours for t in mine if t.status == "done"),
+            hours_assigned=sum(t.est_hours / len(task_people(session, t)) for t in mine),
+            hours_done=sum(t.est_hours / len(task_people(session, t)) for t in mine if t.status == "done"),
         ))
 
     alerts = []

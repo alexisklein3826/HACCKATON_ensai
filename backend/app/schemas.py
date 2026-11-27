@@ -248,6 +248,8 @@ class TaskRead(BaseModel):
     status: str
     order: int
     skill: Optional[str] = None
+    members: list[int] = []  # co-équipiers en plus du responsable
+    comments_count: int = 0
 
 
 class TaskUpdate(BaseModel):
@@ -527,6 +529,8 @@ class NotificationOut(BaseModel):
     channel_id: Optional[int]
     channel_name: Optional[str]
     message_id: Optional[int]
+    task_id: Optional[int] = None
+    poll_id: Optional[int] = None
     excerpt: str
     created_at: datetime
     read: bool
@@ -549,3 +553,53 @@ class NotificationsOut(BaseModel):
 
 class NotifReadIn(BaseModel):
     ids: Optional[list[int]] = None  # None = tout marquer comme lu
+
+
+# --- Commentaires de tâche, sondages ----------------------------------------------
+class CommentIn(BaseModel):
+    body: str = Field(min_length=1, max_length=2000)
+
+
+class CommentOut(BaseModel):
+    id: int
+    task_id: int
+    author: UserRead
+    body: str
+    created_at: datetime
+
+
+class PollIn(BaseModel):
+    question: str = Field(min_length=1, max_length=200)
+    options: list[str] = Field(min_length=2, max_length=8)
+    multiple: bool = False
+
+    @model_validator(mode="after")
+    def _clean(self):
+        self.options = [o.strip() for o in self.options if o.strip()]
+        if len(self.options) < 2:
+            raise ValueError("au moins 2 réponses")
+        return self
+
+
+class VoteIn(BaseModel):
+    option_ids: list[int] = []
+
+
+class PollOptionOut(BaseModel):
+    id: int
+    label: str
+    voters: list[UserRead]
+
+
+class PollOut(BaseModel):
+    id: int
+    project_id: int
+    author: UserRead
+    question: str
+    multiple: bool
+    closed: bool
+    created_at: datetime
+    options: list[PollOptionOut]
+    my_votes: list[int]
+    voters_count: int
+    members_count: int

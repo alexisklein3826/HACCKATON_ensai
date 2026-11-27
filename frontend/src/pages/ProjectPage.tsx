@@ -1,15 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { AlertTriangle, ArrowLeft, ChevronLeft, ChevronRight, Clock, MessagesSquare, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ChevronLeft, ChevronRight, Clock, MessageCircle, MessagesSquare, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
 import { api, type Alert, type Group, type Task, type TaskStatus } from "../api";
+import PollsPanel from "../components/PollsPanel";
 import ProjectSurveyPanel from "../components/ProjectSurveyPanel";
+import TaskModal from "../components/TaskModal";
 import ScheduleGauge from "../components/ScheduleGauge";
 import { useAuth } from "../auth";
-import { Avatar, Button, Card, Modal, PageHeader, ProgressBar, Spinner } from "../components/ui";
+import { Avatar, AvatarStack, Button, Card, Modal, PageHeader, ProgressBar, Spinner } from "../components/ui";
 import { useI18n, type Key } from "../i18n";
 import { PROJECT_TYPES, SCHEDULE_STATUS, STATUS } from "../lib/constants";
 import { daysUntil, fmtDate } from "../lib/dates";
@@ -17,8 +19,8 @@ import { useTheme } from "../theme";
 
 const ORDER: TaskStatus[] = ["todo", "doing", "done"];
 
-function TaskCard({ task, group, onChange }: {
-  task: Task; group: Group; onChange: (patch: { status?: TaskStatus; assignee_id?: number | null }) => void;
+function TaskCard({ task, group, onChange, onOpen }: {
+  task: Task; group: Group; onChange: (patch: { status?: TaskStatus; assignee_id?: number | null }) => void; onOpen: () => void;
 }) {
   const { t } = useI18n();
   const idx = ORDER.indexOf(task.status);
@@ -27,11 +29,20 @@ function TaskCard({ task, group, onChange }: {
   return (
     <Card className={clsx("p-3", late && "border-rose-200 bg-rose-50/40")}>
       <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{task.phase}</p>
-      <p className="mt-0.5 text-sm font-medium text-slate-800">{task.title}</p>
+      <button onClick={onOpen} className="mt-0.5 block text-left text-sm font-medium text-slate-800 hover:text-brand-700">{task.title}</button>
       <div className="mt-2 flex items-center gap-3 text-xs text-slate-500">
         <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{task.est_hours} h</span>
         <span className={clsx(late && "font-semibold text-rose-600")}>{late ? t("late_prefix") : t("before_prefix")}{fmtDate(task.due)}</span>
+        <button onClick={onOpen} title={t("task_comments")}
+          className="ml-auto flex items-center gap-1 rounded-md px-1.5 py-0.5 text-slate-400 hover:bg-slate-100 hover:text-brand-600">
+          <MessageCircle className="h-3.5 w-3.5" />{task.comments_count ? <span className="font-semibold">{task.comments_count}</span> : null}
+        </button>
       </div>
+      {!!task.members?.length && (
+        <div className="mt-2 flex items-center gap-1.5 text-[11px] text-slate-500">
+          <AvatarStack users={group.members.filter((m) => task.members!.includes(m.id))} max={3} />
+        </div>
+      )}
       <div className="mt-3 flex items-center gap-2">
         {assignee ? <Avatar user={assignee} size={6} /> : <span className="h-6 w-6 rounded-full bg-slate-200" />}
         <select className="input flex-1 py-1 text-xs" value={task.assignee_id ?? ""} aria-label={t("responsible")}
@@ -58,6 +69,10 @@ export default function ProjectPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const openTaskId = Number(params.get("tache")) || null;
+  const pollId = Number(params.get("sondage")) || null;
+  const openTask = (id: number | null) => setParams(id ? { tache: String(id) } : {}, { replace: true });
 
   const { data: project, isLoading } = useQuery({ queryKey: ["project", projectId], queryFn: () => api.projects.get(projectId) });
   const { data: group } = useQuery({
@@ -109,6 +124,8 @@ export default function ProjectPage() {
       />
 
       {user && <ProjectSurveyPanel project={project} group={group} me={user.id} />}
+
+      <PollsPanel projectId={project.id} highlightId={pollId} />
 
       {project.status !== "draft" && health && w && (
         <div className="mb-8 grid gap-4 lg:grid-cols-2">
@@ -162,7 +179,8 @@ export default function ProjectPage() {
               </p>
               <div className="space-y-2">
                 {col.map((task) => (
-                  <TaskCard key={task.id} task={task} group={group} onChange={(patch) => update.mutate({ id: task.id, patch })} />
+                  <TaskCard key={task.id} task={task} group={group} onChange={(patch) => update.mutate({ id: task.id, patch })}
+                    onOpen={() => openTask(task.id)} />
                 ))}
                 {!col.length && <p className="py-6 text-center text-xs text-slate-400">{t("empty_col")}</p>}
               </div>
@@ -175,6 +193,9 @@ export default function ProjectPage() {
         className="mt-8 flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 p-4 text-sm font-semibold text-brand-600 hover:bg-slate-100">
         <MessagesSquare className="h-4 w-4" /> {t("chat_open_project")}
       </Link>
+
+      <TaskModal task={project.tasks.find((x) => x.id === openTaskId) ?? null} group={group} projectId={project.id}
+        onClose={() => openTask(null)} />
 
       <Modal open={confirmDelete} onClose={() => setConfirmDelete(false)} title={t("delete_project_q")}
         footer={<>

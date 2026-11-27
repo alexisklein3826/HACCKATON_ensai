@@ -9,7 +9,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.db import init_db
-from app.routers import auth, chat, events, files, groups, personal, profiles, projects, push
+from app.routers import auth, chat, collab, events, files, groups, personal, profiles, projects, push
 
 
 @asynccontextmanager
@@ -28,7 +28,7 @@ app.add_middleware(
 )
 
 for r in (auth.router, events.router, groups.router, projects.router, files.router, personal.router, profiles.router,
-          chat.router, push.router):
+          chat.router, push.router, collab.router):
     app.include_router(r, prefix="/api")
 
 

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { AtSign, Bell, CalendarPlus, CheckCheck, Hash, MessageSquare, Pin, Reply } from "lucide-react";
+import { AtSign, BarChart3, Bell, CalendarPlus, CheckCheck, Hash, MessageCircle, MessageSquare, Pin, Reply, UserPlus } from "lucide-react";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -17,13 +17,19 @@ const KIND: Record<NotificationKind, { icon: typeof Bell; label: Key }> = {
   pin: { icon: Pin, label: "notif_pin" },
   channel: { icon: Hash, label: "notif_channel" },
   meeting: { icon: CalendarPlus, label: "notif_meeting" },
+  task_mention: { icon: AtSign, label: "notif_task_mention" },
+  task_comment: { icon: MessageCircle, label: "notif_task_comment" },
+  task_join: { icon: UserPlus, label: "notif_task_join" },
+  poll: { icon: BarChart3, label: "notif_poll" },
 };
 
 export const chatLink = (groupId: number | null, projectId: number | null) =>
   `/groupes/${groupId}?tab=discussion&projet=${projectId}`;
-export const notifLink = (n: Pick<AppNotification, "group_id" | "project_id" | "channel_id" | "message_id">) =>
-  n.project_id === null ? "/" // invitation à une réunion : réponse depuis le tableau de bord
-    : `${chatLink(n.group_id, n.project_id)}&salon=${n.channel_id ?? ""}${n.message_id ? `&msg=${n.message_id}` : ""}`;
+export const notifLink = (n: Pick<AppNotification, "group_id" | "project_id" | "channel_id" | "message_id" | "task_id" | "poll_id">) =>
+  n.task_id ? `/projets/${n.project_id}?tache=${n.task_id}`
+    : n.poll_id ? `/projets/${n.project_id}?sondage=${n.poll_id}`
+      : n.project_id === null ? "/" // invitation à une réunion : réponse depuis le tableau de bord
+        : `${chatLink(n.group_id, n.project_id)}&salon=${n.channel_id ?? ""}${n.message_id ? `&msg=${n.message_id}` : ""}`;
 
 type Ctx = { data?: NotificationsSummary; markRead: (ids?: number[]) => void; refresh: () => void };
 const NotifCtx = createContext<Ctx>({ markRead: () => {}, refresh: () => {} });
