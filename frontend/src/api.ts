@@ -128,6 +128,7 @@ export const api = {
     create: (name: string) => request<Group>("/groups", { body: { name } }),
     join: (invite_code: string) => request<Group>("/groups/join", { body: { invite_code } }),
     leave: (id: number) => request<void>(`/groups/${id}/leave`, { method: "DELETE" }),
+    removeMember: (id: number, userId: number) => request<void>(`/groups/${id}/members/${userId}`, { method: "DELETE" }),
     slots: (id: number, q: { start: string; end: string; duration_minutes: number; day_start_hour: number; day_end_hour: number }) =>
       request<Slot[]>(`/groups/${id}/slots`, { body: q }),
     createMeeting: (id: number, m: { title: string; start: string; end: string; location?: string }) =>

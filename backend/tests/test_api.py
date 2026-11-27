@@ -138,3 +138,18 @@ def test_invite_link_preview(client):
     joined = client.post("/api/groups/join", headers=b["h"], json={"invite_code": g["invite_code"]}).json()
     assert len(joined["members"]) == 2
     assert len(client.get(f"/api/groups/invite/{g['invite_code']}").json()["members"]) == 2
+
+
+def test_owner_removes_member(client):
+    """L'admin (créateur) peut retirer un membre ; un simple membre ne peut pas."""
+    a, b, c = register(client, "adm"), register(client, "bea"), register(client, "cyr")
+    g = client.post("/api/groups", headers=a["h"], json={"name": "G"}).json()
+    for u in (b, c):
+        client.post("/api/groups/join", headers=u["h"], json={"invite_code": g["invite_code"]})
+    bid, cid = b["user"]["id"], c["user"]["id"]
+    assert client.delete(f"/api/groups/{g['id']}/members/{cid}", headers=b["h"]).status_code == 403
+    assert client.delete(f"/api/groups/{g['id']}/members/{a['user']['id']}", headers=a["h"]).status_code == 400
+    assert client.delete(f"/api/groups/{g['id']}/members/{cid}", headers=a["h"]).status_code == 204
+    assert client.get(f"/api/groups/{g['id']}", headers=c["h"]).status_code == 403
+    assert [m["id"] for m in client.get(f"/api/groups/{g['id']}", headers=a["h"]).json()["members"]] == [a["user"]["id"], bid]
+    assert client.delete(f"/api/groups/{g['id']}/members/{cid}", headers=a["h"]).status_code == 404

@@ -1,5 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
-import { BellRing, CalendarClock, FolderOpen, LayoutList, MessagesSquare, QrCode, Sparkles, Users } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { BellRing, CalendarClock, Crown, FolderOpen, LayoutList, MessagesSquare, QrCode, Sparkles, UserMinus, Users } from "lucide-react";
+import { toast } from "sonner";
+import { useAuth } from "../auth";
 import { useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { api, surveyApi } from "../api";
@@ -25,6 +27,17 @@ export default function GroupPage() {
   const tab = (params.get("tab") as Tab) || "projets";
   const setTab = (x: Tab) => setParams({ tab: x }, { replace: true });
   const [inviting, setInviting] = useState(false);
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  const remove = useMutation({
+    mutationFn: (m: { id: number; display_name: string }) => api.groups.removeMember(groupId, m.id),
+    onSuccess: (_, m) => {
+      qc.invalidateQueries({ queryKey: ["group", groupId] });
+      qc.invalidateQueries({ queryKey: ["groups"] });
+      toast.success(t("member_removed", { name: m.display_name }));
+    },
+    onError: (e) => toast.error(tErr(e)),
+  });
   const { data: group, isLoading, error } = useQuery({ queryKey: ["group", groupId], queryFn: () => api.groups.get(groupId) });
   const { data: notif } = useNotifications();
   const chatUnread = (notif?.projects ?? []).filter((p) => p.group_id === groupId).reduce((s, p) => s + p.unread + p.mentions, 0);
@@ -68,6 +81,18 @@ export default function GroupPage() {
           <div key={m.id} className="flex items-center gap-2">
             <Avatar user={m} />
             <span className="text-sm font-medium text-slate-700">{m.display_name}</span>
+            {m.id === group.created_by && (
+              <span className="flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
+                <Crown className="h-3 w-3" /> {t("group_admin")}
+              </span>
+            )}
+            {user?.id === group.created_by && m.id !== user.id && (
+              <button title={t("remove_member")} aria-label={t("remove_member")} disabled={remove.isPending}
+                onClick={() => window.confirm(t("remove_member_confirm", { name: m.display_name })) && remove.mutate(m)}
+                className="rounded-md p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600">
+                <UserMinus className="h-4 w-4" />
+              </button>
+            )}
           </div>
         ))}
       </Card>

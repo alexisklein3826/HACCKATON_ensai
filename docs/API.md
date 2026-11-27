@@ -56,6 +56,7 @@ Alert       { code: "late"|"unassigned"|"overloaded"|"underloaded"|"behind", par
 | GET | `/groups/invite/{code}` | — | `{id, name, members: User[]}` — **public** (lien / QR code d'invitation `/rejoindre/{code}`), code tolérant comme `/join` ; 404 si inconnu |
 | GET | `/groups/{id}` | — | `Group` |
 | DELETE | `/groups/{id}/leave` | — | 204 |
+| DELETE | `/groups/{id}/members/{user_id}` | — | 204 — **admin** (propriétaire = `created_by`) retire un membre, même nettoyage que « quitter » ; 403 si pas admin, 400 sur soi-même, 404 si pas membre |
 | POST | `/groups/{id}/slots` | `{start, end, duration_minutes=60, day_start_hour=8, day_end_hour=22}` | `Slot[]` (40 max, chronologique) — créneaux où **tous** les membres sont libres |
 | POST | `/groups/{id}/meetings` | `{title, start, end, location?}` | 201 `Event[]` — réunion ajoutée dans l'agenda de **tous** les membres (`rsvp` : organisateur `accepted`, autres `pending`) |
 

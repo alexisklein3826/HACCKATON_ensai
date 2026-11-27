@@ -5,8 +5,8 @@ from datetime import datetime, time, timedelta
 from fastapi import APIRouter, HTTPException
 from sqlmodel import Session, select
 
-from app.deps import CurrentUser, SessionDep, group_members, require_member, user_read
-from app.models import Event, Group, Membership, Notification, UserProfile, not_declined
+from app.deps import CurrentUser, SessionDep, group_members, is_owner, require_member, user_read
+from app.models import Event, Group, Membership, Notification, User, UserProfile, not_declined
 from app.services.notify import dispatch
 from app.schemas import EventRead, GroupIn, GroupPreview, GroupRead, JoinIn, MeetingIn, SlotOut, SlotQuery
 from app.services.prefs import awake, intersect, preferred, prefs_of
@@ -103,10 +103,30 @@ def leave_group(group_id: int, session: SessionDep, user: CurrentUser):
     """Quitter un groupe : on se retire de ses tâches (le co-équipier suivant prend le relais, les heures
     sont replanifiées), on supprime ses sessions et réunions futures du groupe, ses réponses aux
     questionnaires des projets ; si on était propriétaire, le membre le plus ancien le devient."""
+    group = require_member(session, group_id, user)
+    _remove_member(session, group, user)
+
+
+@router.delete("/{group_id}/members/{user_id}", status_code=204)
+def remove_member(group_id: int, user_id: int, session: SessionDep, user: CurrentUser):
+    """Admin (créateur / propriétaire du groupe) : retirer un membre indésirable. Même nettoyage que « quitter »."""
+    group = require_member(session, group_id, user)
+    if not is_owner(session, group_id, user.id):
+        raise HTTPException(403, "Seul l'administrateur du groupe peut retirer un membre")
+    if user_id == user.id:
+        raise HTTPException(400, "Pour partir, utilisez « Quitter le groupe »")
+    target = session.get(User, user_id)
+    if target is None or session.get(Membership, (user_id, group_id)) is None:
+        raise HTTPException(404, "Ce membre ne fait pas partie du groupe")
+    _remove_member(session, group, target)
+    dispatch([user_id], "Retiré du groupe", f"Vous avez été retiré du groupe « {group.name} »", "/groupes", mail=False)
+
+
+def _remove_member(session: Session, group: Group, user) -> None:
     from app.models import Project, ProjectAnswer, Task, TaskMember
     from app.routers.projects import schedule_task
 
-    group = require_member(session, group_id, user)
+    group_id = group.id
     me = session.get(Membership, (user.id, group_id))
     projects = session.exec(select(Project).where(Project.group_id == group_id)).all()
     touched = []
