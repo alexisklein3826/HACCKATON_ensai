@@ -14,6 +14,9 @@ class User(SQLModel, table=True):
     display_name: str
     color: str = "#6366f1"
     avatar: Optional[str] = None  # photo de profil : data URL image (≈ 256 px, redimensionnée côté front)
+    email: Optional[str] = Field(default=None, index=True)  # pour les mails (unicité vérifiée dans le code)
+    email_notifs: bool = True
+    google_sub: Optional[str] = Field(default=None, index=True)  # identifiant Google (connexion Google)
 
 
 class Group(SQLModel, table=True):
@@ -199,3 +202,14 @@ class Notification(SQLModel, table=True):
     excerpt: str = ""
     created_at: datetime = Field(default_factory=datetime.now, index=True)
     read: bool = False
+
+
+class PushSubscription(SQLModel, table=True):
+    """Abonnement Web Push d'un appareil (notifications même appli fermée)."""
+    __tablename__ = "push_subscriptions"
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    endpoint: str = Field(index=True, unique=True)
+    p256dh: str
+    auth: str
+    created_at: datetime = Field(default_factory=datetime.now)

@@ -6,7 +6,8 @@ type AuthCtx = {
   user: User | null;
   loading: boolean;
   login: (username: string, password: string) => Promise<void>;
-  register: (username: string, password: string, displayName: string) => Promise<void>;
+  register: (username: string, password: string, displayName: string, email?: string) => Promise<void>;
+  loginWithGoogle: (credential: string) => Promise<void>;
   logout: () => void;
   updateUser: (u: User) => void; // après modification du pseudo / de la photo
 };
@@ -30,8 +31,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(r.user);
   }, [qc]);
 
-  const register = useCallback(async (username: string, password: string, displayName: string) => {
-    const r = await api.register(username, password, displayName);
+  const register = useCallback(async (username: string, password: string, displayName: string, email?: string) => {
+    const r = await api.register(username, password, displayName, email);
+    tokenStore.set(r.access_token);
+    qc.clear();
+    setUser(r.user);
+  }, [qc]);
+
+  const loginWithGoogle = useCallback(async (credential: string) => {
+    const r = await api.google(credential);
     tokenStore.set(r.access_token);
     qc.clear();
     setUser(r.user);
@@ -48,7 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     qc.invalidateQueries({ queryKey: ["groups"] }); // les membres affichés reprennent la nouvelle photo / le pseudo
   }, [qc]);
 
-  return <Ctx.Provider value={{ user, loading, login, register, logout, updateUser }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ user, loading, login, register, loginWithGoogle, logout, updateUser }}>{children}</Ctx.Provider>;
 }
 
 export function useAuth() {

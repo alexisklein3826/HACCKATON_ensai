@@ -32,3 +32,4 @@ backend/seed_data/*.tmp
 
 # Cache de compilation TypeScript
 *.tsbuildinfo
+!.env.example

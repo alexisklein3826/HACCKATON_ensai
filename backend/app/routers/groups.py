@@ -6,7 +6,8 @@ from fastapi import APIRouter, HTTPException
 from sqlmodel import Session, select
 
 from app.deps import CurrentUser, SessionDep, group_members, require_member, user_read
-from app.models import Event, Group, Membership, UserProfile, not_declined
+from app.models import Event, Group, Membership, Notification, UserProfile, not_declined
+from app.services.notify import dispatch
 from app.schemas import EventRead, GroupIn, GroupRead, JoinIn, MeetingIn, SlotOut, SlotQuery
 from app.services.prefs import awake, intersect, preferred, prefs_of
 from app.services.slots import free_in_windows
@@ -143,7 +144,14 @@ def create_meeting(group_id: int, data: MeetingIn, session: SessionDep, user: Cu
         for m in group_members(session, group_id)
     ]
     session.add_all(events)
+    invited = {m.id for m in group_members(session, group_id) if m.id != user.id}
+    when = f"{data.start:%d/%m/%Y} · {data.start:%H:%M}–{data.end:%H:%M}"
+    for uid in invited:
+        session.add(Notification(user_id=uid, kind="meeting", actor_id=user.id, excerpt=f"{data.title} — {when}"))
     session.commit()
     for e in events:
         session.refresh(e)
+    dispatch(invited, f"{user.display_name} vous invite à une réunion",
+             f"{group.name} · {data.title}\n{when}" + (f"\n{data.location}" if data.location else "")
+             + "\nAcceptez ou refusez depuis votre tableau de bord.", "/")
     return events

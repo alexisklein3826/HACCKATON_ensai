@@ -144,3 +144,16 @@ Notification { id, kind: "mention"|"reply"|"pin"|"channel", actor: User|null, pr
 | POST | `/notifications/read` | `{ids?}` | 204 (sans ids = tout) |
 
 Front : onglet « Discussion » de la page groupe (`?tab=discussion&projet=&salon=&msg=`) ; interrogation toutes les 3 s (salon ouvert) / 8 s (notifications) ; toasts, notifications système (option, onglet en arrière-plan), son, pastille sur l'onglet et l'icône de l'appli.
+
+## Google : mails, push, connexion (backend/.env, voir backend/.env.example)
+Le compte (`/auth/me`, login, register) renvoie `MeRead` = `User` + `{email|null, email_notifs, google}` (champs privés, jamais dans les listes de membres).
+| Méthode | Route | Corps | Réponse |
+|---|---|---|---|
+| GET | `/auth/config` | — | `{google_client_id|null, push_key|null, email: bool}` — ce que le serveur sait faire |
+| POST | `/auth/register` | `+ email?` | (inchangé sinon) |
+| PATCH | `/auth/me` | `+ email?` (`null` = retirer, 409 si pris), `email_notifs?` | `MeRead` |
+| POST | `/auth/google` | `{credential}` (jeton Google Identity Services) | `{access_token, user}` — crée / relie le compte par `google_sub` puis e-mail |
+| POST | `/push/subscribe` | `PushSubscription.toJSON()` | 204 (503 si push non configuré) |
+| POST | `/push/unsubscribe` | `{endpoint}` | 204 |
+| POST | `/push/test` | — | `{sent}` |
+Envois hors appli (`app/services/notify.dispatch`, en arrière-plan) : mention / réponse → push + mail ; épingle / nouveau salon → push ; nouvelle réunion → push + mail + `Notification` kind `meeting`. Sans SMTP : mail écrit dans la console.

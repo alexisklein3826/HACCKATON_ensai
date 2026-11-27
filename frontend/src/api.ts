@@ -1,5 +1,9 @@
 // Client de l'API â€” miroir de docs/API.md
-export type User = { id: number; username: string; display_name: string; color: string; avatar?: string | null };
+export type User = {
+  id: number; username: string; display_name: string; color: string; avatar?: string | null;
+  email?: string | null; email_notifs?: boolean; google?: boolean; // champs privés : seulement pour soi
+};
+export type AuthConfig = { google_client_id: string | null; push_key: string | null; email: boolean };
 export type EventKind = "cours" | "perso" | "reunion" | "tache";
 export type CalEvent = {
   id: number; title: string; start: string; end: string; kind: EventKind;
@@ -84,10 +88,18 @@ const qs = (p: Record<string, string | undefined>) => {
 
 export const api = {
   login: (username: string, password: string) => request<Auth>("/auth/login", { body: { username, password } }),
-  register: (username: string, password: string, display_name: string) =>
-    request<Auth>("/auth/register", { body: { username, password, display_name } }),
+  register: (username: string, password: string, display_name: string, email?: string) =>
+    request<Auth>("/auth/register", { body: { username, password, display_name, email: email?.trim() || null } }),
   me: () => request<User>("/auth/me"),
-  updateMe: (p: { display_name?: string; avatar?: string | null }) => request<User>("/auth/me", { method: "PATCH", body: p }),
+  updateMe: (p: { display_name?: string; avatar?: string | null; email?: string | null; email_notifs?: boolean }) =>
+    request<User>("/auth/me", { method: "PATCH", body: p }),
+  authConfig: () => request<AuthConfig>("/auth/config"),
+  google: (credential: string) => request<Auth>("/auth/google", { body: { credential } }),
+  push: {
+    subscribe: (sub: PushSubscriptionJSON) => request<void>("/push/subscribe", { body: sub }),
+    unsubscribe: (endpoint: string) => request<void>("/push/unsubscribe", { body: { endpoint } }),
+    test: () => request<{ sent: number }>("/push/test", { method: "POST" }),
+  },
   changePassword: (current_password: string, new_password: string) =>
     request<void>("/auth/change-password", { body: { current_password, new_password } }),
 
@@ -235,7 +247,7 @@ export type ChatMessage = {
   deleted: boolean; pinned: boolean; pinned_by: string | null;
   reply_to: { id: number; author: string; excerpt: string } | null; mentions_me: boolean;
 };
-export type NotificationKind = "mention" | "reply" | "pin" | "channel";
+export type NotificationKind = "mention" | "reply" | "pin" | "channel" | "meeting";
 export type AppNotification = {
   id: number; kind: NotificationKind; actor: User | null; project_id: number | null; project_title: string | null; group_id: number | null;
   channel_id: number | null; channel_name: string | null; message_id: number | null; excerpt: string;

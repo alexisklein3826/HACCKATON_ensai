@@ -3,13 +3,14 @@ import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "../auth";
+import GoogleButton from "../components/GoogleButton";
 import { Logo, QuickPickers } from "../components/Logo";
 import { Button } from "../components/ui";
 import { useI18n } from "../i18n";
 import { useTheme } from "../theme";
 
 export default function Login() {
-  const { login, register } = useAuth();
+  const { login, register, loginWithGoogle } = useAuth();
   const { theme } = useTheme();
   const { t, tErr } = useI18n();
   const navigate = useNavigate();
@@ -17,6 +18,7 @@ export default function Login() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
+  const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
 
   const FEATURES = [
@@ -31,13 +33,20 @@ export default function Login() {
     setBusy(true);
     try {
       if (mode === "login") await login(username, password);
-      else await register(username, password, displayName);
+      else await register(username, password, displayName, email);
       navigate("/");
     } catch (err) {
       toast.error(tErr(err));
     } finally {
       setBusy(false);
     }
+  }
+
+  async function google(credential: string) {
+    setBusy(true);
+    try { await loginWithGoogle(credential); navigate("/"); }
+    catch (err) { toast.error(tErr(err)); }
+    finally { setBusy(false); }
   }
 
   async function demo(u: string) {
@@ -91,6 +100,12 @@ export default function Login() {
               <label className="label" htmlFor="un">{t("username")}</label>
               <input id="un" className="input" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" required minLength={3} />
             </div>
+                        {mode === "register" && (
+              <div>
+                <label className="label" htmlFor="em">{t("email_optional")}</label>
+                <input id="em" type="email" className="input" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="prenom.nom@gmail.com" />
+              </div>
+            )}
             <div>
               <label className="label" htmlFor="pw">{t("password")}</label>
               <input id="pw" type="password" className="input" value={password} onChange={(e) => setPassword(e.target.value)}
@@ -98,6 +113,8 @@ export default function Login() {
             </div>
             <Button type="submit" className="w-full" loading={busy}>{mode === "login" ? t("login_btn") : t("register_btn")}</Button>
           </form>
+
+          <GoogleButton onCredential={google} />
 
           <p className="mt-4 text-center text-sm text-slate-500">
             {mode === "login" ? t("no_account") : t("have_account")}

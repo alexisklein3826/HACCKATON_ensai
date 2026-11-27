@@ -9,6 +9,7 @@ from sqlmodel import Session, func, select
 
 from app.deps import CurrentUser, SessionDep, group_members, require_member, user_read
 from app.models import Channel, ChannelRead, Message, Notification, Project, User
+from app.services.notify import dispatch
 from app.schemas import (ChannelIn, ChannelOut, MessageEdit, MessageIn, MessageOut, MuteIn, NotificationOut,
                          NotificationsOut, NotifReadIn, ReadIn, ReplyPreview, UnreadProject)
 
@@ -119,11 +120,27 @@ def _message_out(session: Session, m: Message, me: User, users: dict[int, User])
     )
 
 
+OUT_TITLES = {
+    "mention": "{name} vous a mentionné",
+    "reply": "{name} a répondu à votre message",
+    "pin": "{name} a épinglé votre message",
+    "channel": "{name} a créé le salon #{channel}",
+}
+
+
 def _notify(session: Session, user_ids: set[int], kind: str, actor: User, project: Project,
             channel: Channel, message: Optional[Message], excerpt: str) -> None:
     for uid in user_ids:
         session.add(Notification(user_id=uid, kind=kind, actor_id=actor.id, project_id=project.id, channel_id=channel.id,
                                  message_id=message.id if message else None, excerpt=_excerpt(excerpt)))
+    # hors de l'appli : push sur les appareils + mail (mentions et réponses seulement, pour ne pas spammer)
+    title = OUT_TITLES[kind].format(name=actor.display_name, channel=channel.name)
+    where = f"{project.title} · #{channel.name}"
+    path = f"/groupes/{project.group_id}?tab=discussion&projet={project.id}&salon={channel.id}"
+    if message:
+        path += f"&msg={message.id}"
+    dispatch(user_ids, title, f"{where}\n« {_excerpt(excerpt, 300)} »" if kind != "channel" else where, path,
+             mail=kind in ("mention", "reply"))
 
 
 # ---------- salons ----------

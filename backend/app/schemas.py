@@ -34,16 +34,48 @@ class UserRead(BaseModel):
 AVATAR_PATTERN = r"^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$"
 
 
+EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+
+
+class MeRead(UserRead):
+    """Mon compte : comme UserRead + champs privés (jamais exposés aux autres membres)."""
+    email: Optional[str] = None
+    email_notifs: bool = True
+    google: bool = False
+
+
 class MeUpdate(BaseModel):
-    """Pseudo (nom affiché) et/ou photo de profil ; avatar = null pour la retirer."""
+    """Pseudo, photo (null = retirer), e-mail (null = retirer) et préférence mails."""
     display_name: Optional[str] = Field(default=None, min_length=1, max_length=50)
     avatar: Optional[str] = Field(default=None, max_length=400_000, pattern=AVATAR_PATTERN)
+    email: Optional[str] = Field(default=None, max_length=254, pattern=EMAIL_PATTERN)
+    email_notifs: Optional[bool] = None
+
+
+class GoogleIn(BaseModel):
+    credential: str = Field(min_length=10)
+
+
+class AuthConfig(BaseModel):
+    google_client_id: Optional[str]
+    push_key: Optional[str]
+    email: bool
+
+
+class PushSubIn(BaseModel):
+    endpoint: str = Field(min_length=10, max_length=2000)
+    keys: dict[str, str]
+
+
+class PushUnsubIn(BaseModel):
+    endpoint: str
 
 
 class RegisterIn(BaseModel):
     username: str = Field(min_length=3, max_length=30, pattern=r"^[a-zA-Z0-9_.-]+$")
     password: str = Field(min_length=6, max_length=128)
     display_name: str = Field(min_length=1, max_length=50)
+    email: Optional[str] = Field(default=None, max_length=254, pattern=EMAIL_PATTERN)
 
 
 class PasswordChange(BaseModel):
@@ -59,7 +91,7 @@ class LoginIn(BaseModel):
 class TokenOut(BaseModel):
     access_token: str
     token_type: str = "bearer"
-    user: UserRead
+    user: MeRead
 
 
 # --- Agenda -----------------------------------------------------------------

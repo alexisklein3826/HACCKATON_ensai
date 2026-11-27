@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { AtSign, Bell, CheckCheck, Hash, MessageSquare, Pin, Reply } from "lucide-react";
+import { AtSign, Bell, CalendarPlus, CheckCheck, Hash, MessageSquare, Pin, Reply } from "lucide-react";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -16,12 +16,14 @@ const KIND: Record<NotificationKind, { icon: typeof Bell; label: Key }> = {
   reply: { icon: Reply, label: "notif_reply" },
   pin: { icon: Pin, label: "notif_pin" },
   channel: { icon: Hash, label: "notif_channel" },
+  meeting: { icon: CalendarPlus, label: "notif_meeting" },
 };
 
 export const chatLink = (groupId: number | null, projectId: number | null) =>
   `/groupes/${groupId}?tab=discussion&projet=${projectId}`;
 export const notifLink = (n: Pick<AppNotification, "group_id" | "project_id" | "channel_id" | "message_id">) =>
-  `${chatLink(n.group_id, n.project_id)}&salon=${n.channel_id ?? ""}${n.message_id ? `&msg=${n.message_id}` : ""}`;
+  n.project_id === null ? "/" // invitation à une réunion : réponse depuis le tableau de bord
+    : `${chatLink(n.group_id, n.project_id)}&salon=${n.channel_id ?? ""}${n.message_id ? `&msg=${n.message_id}` : ""}`;
 
 type Ctx = { data?: NotificationsSummary; markRead: (ids?: number[]) => void; refresh: () => void };
 const NotifCtx = createContext<Ctx>({ markRead: () => {}, refresh: () => {} });
@@ -184,7 +186,7 @@ export function NotificationBell({ align = "right" }: { align?: "left" | "right"
                     <span className="block text-sm text-slate-800">
                       {t(K.label, { name: n.actor?.display_name ?? "", channel: n.channel_name ?? "" })}
                     </span>
-                    {n.excerpt && n.kind !== "channel" && <span className="block truncate text-xs text-slate-500">« {n.excerpt} »</span>}
+                    {n.excerpt && n.kind !== "channel" && <span className="block truncate text-xs text-slate-500">{n.kind === "meeting" ? n.excerpt : `« ${n.excerpt} »`}</span>}
                     <span className="block text-[11px] text-slate-400">{n.project_title}{n.channel_name ? ` · #${n.channel_name}` : ""} · {timeAgo(n.created_at, lang)}</span>
                   </span>
                   {!n.read && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand-500" />}

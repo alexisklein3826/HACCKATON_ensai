@@ -1,10 +1,15 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")  # clés Gmail / push / Google (non versionnées)
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.db import init_db
-from app.routers import auth, chat, events, files, groups, personal, profiles, projects
+from app.routers import auth, chat, events, files, groups, personal, profiles, projects, push
 
 
 @asynccontextmanager
@@ -23,7 +28,7 @@ app.add_middleware(
 )
 
 for r in (auth.router, events.router, groups.router, projects.router, files.router, personal.router, profiles.router,
-          chat.router):
+          chat.router, push.router):
     app.include_router(r, prefix="/api")
 
 
