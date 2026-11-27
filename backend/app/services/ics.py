@@ -23,6 +23,7 @@ _CODE = re.compile(r"\s+(1A[A-Z]{3}\d{2})(?:-[A-Z]+)?\b")
 _PARTIAL_CODE = re.compile(r"\s+1A[A-Z]{0,4}\d?$")
 _INFO = re.compile(r"vacances|f[ée]ri[ée]|rentr[ée]e|rattrapage|holiday", re.I)
 _GROUP_CODES = {"1ASTA12", "1ASTA15", "1AECO07"}  # projets encadrés
+_CM_ROOMS = {"013", "13"}  # grandes salles où ont lieu des cours magistraux (en plus des amphis)
 
 # Palette lisible en clair comme en sombre (attribuée par matière, sans doublon par utilisateur)
 PALETTE = ["#3b82f6", "#f97316", "#10b981", "#ec4899", "#8b5cf6", "#eab308", "#06b6d4", "#ef4444",
@@ -51,7 +52,7 @@ def classify(title: str, location: str | None) -> tuple[str, str]:
         kind, subject = "sport", "Sport"
     elif code in _GROUP_CODES or subject.lower().startswith("projet"):
         kind = "groupe"
-    elif "amphi" in loc:
+    elif "amphi" in loc or loc.strip() in _CM_ROOMS:
         kind = "cm"
     elif loc.endswith("*"):
         kind = "tp"

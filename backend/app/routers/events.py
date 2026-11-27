@@ -70,10 +70,16 @@ def import_ics_for_user(session: Session, user_id: int, data: bytes) -> ImportRe
 
 def backfill_events(session: Session) -> None:
     """Classe les événements créés avant l'ajout matière/type/couleur (bases existantes)."""
-    # Sport séparé des devoirs (ancien classement : perso)
-    for ev in session.exec(select(Event).where(Event.slot_type == "perso", Event.subject == "Sport")).all():
-        ev.slot_type = "sport"
-        session.add(ev)
+    # Les règles de classement évoluent (sport séparé, salle 013 = CM…) : on reclasse les cours
+    # importés d'un .ics (uid présent, hors réunions/seed) ; les créneaux saisis à la main ne bougent pas.
+    imported = session.exec(select(Event).where(
+        Event.uid.is_not(None), Event.slot_type.in_(["cm", "td", "tp", "perso", "sport", "groupe", "autre"]),
+        Event.task_id.is_(None), Event.group_id.is_(None))).all()
+    for ev in imported:
+        slot = classify(ev.title, ev.location)[1]
+        if slot != ev.slot_type:
+            ev.slot_type, ev.kind = slot, SLOT_TO_KIND[slot]
+            session.add(ev)
     session.commit()
     old = session.exec(select(Event).where(Event.slot_type.is_(None))).all()
     if not old:

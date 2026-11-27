@@ -72,6 +72,7 @@ def test_classify_pamplemousse_titles():
     assert classify("Probabilités 1ASTA04-M - François PORTIER", "Amphi") == ("Probabilités", "cm")
     assert classify("Bases de données relationnelles 1AINF03 - Olivier ", "215*") == ("Bases de données relationnelles", "tp")
     assert classify("Anglais S1 1AHUM01 - Clare LAVELLE", "117") == ("Anglais S1", "td")
+    assert classify("Algorithmique et complexité 1AINF04 - Ikko YAMANE", "013") == ("Algorithmique et complexité", "cm")
     assert classify("Compléments de probabilité - M 1ASTA08-M - X", "201") == ("Compléments de probabilité", "td")
     assert classify("Projet statistique 1ASTA15 - X", "120") == ("Projet statistique", "groupe")
     assert classify("Introduction à la statistique Inférentielle 1ASTA0", "Amphi") == ("Introduction à la statistique Inférentielle", "cm")

@@ -26,3 +26,4 @@ Format : `- AAAA-MM-JJ HH:MM [pseudo] décision — raison`
 - 2026-11-27 17:21 [remiprtz] PWA installable (manifest, icônes, sw.js minimal sans cache API) + barre d'onglets en bas sur mobile ; démo sur téléphone via tunnel cloudflared gratuit (https requis pour installer)
 - 2026-11-27 [alexisklein3826] Agenda : une seule couleur pour tous les cours (CM/TD/TP, bleu), couleur par type pour le reste ; légende/sélecteur de couleur par matière retirés (trop de couleurs). Jauge : filtres SVG en userSpaceOnUse (l'arc de progression était rogné)
 - 2026-11-27 [alexisklein3826] Agenda : CM en bleu, TD/TP en violet ; nouveau type « sport » séparé des devoirs (orange, badge + filtre), travail de groupe passé en jaune ; migration auto perso→sport au démarrage
+- 2026-11-27 [alexisklein3826] Salle 013 = CM (comme les amphis) ; au démarrage, les cours importés (.ics) sont reclassés selon les règles en vigueur (les créneaux saisis à la main ne bougent pas)
