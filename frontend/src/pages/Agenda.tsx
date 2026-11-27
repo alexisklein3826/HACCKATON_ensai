@@ -8,7 +8,7 @@ import FullCalendar from "@fullcalendar/react";
 import timeGridPlugin from "@fullcalendar/timegrid";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { CalendarPlus, Check, Clock, MapPin, Pencil, Trash2, Upload } from "lucide-react";
+import { CalendarPlus, Clock, MapPin, Pencil, Trash2, Upload } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -16,7 +16,7 @@ import { api, type CalEvent, type SlotType } from "../api";
 import { SlotBadge } from "../components/SlotBadge";
 import { Button, Card, Modal, PageHeader } from "../components/ui";
 import { useI18n, type Lang } from "../i18n";
-import { CREATABLE, FILTERS, PALETTE, SLOT, colorOf, labelOf, slotOf } from "../lib/agenda";
+import { CREATABLE, FILTERS, SLOT, colorOf, labelOf, slotOf } from "../lib/agenda";
 import { fmtDayLong, fmtTime, fromInputs, toDateInput, toLocalISO, toTimeInput } from "../lib/dates";
 
 const FC_LOCALES: Record<Lang, LocaleInput> = { fr: frLocale, en: enLocale, es: esLocale };
@@ -62,7 +62,6 @@ export default function Agenda() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [selected, setSelected] = useState<CalEvent | null>(null);
   const [filter, setFilter] = useState("all");
-  const [subjectFilter, setSubjectFilter] = useState<string | null>(null);
 
   const { data: events = [] } = useQuery({
     queryKey: ["events", range?.start, range?.end],
@@ -81,11 +80,10 @@ export default function Agenda() {
     });
     return [...m.entries()].sort((a, b) => b[1].n - a[1].n);
   }, [events]);
-  const subjectColor = (s: string) => subjects.find(([name]) => name.toLowerCase() === s.trim().toLowerCase())?.[1].color;
 
   const activeTypes = FILTERS.find((f) => f.id === filter)?.types ?? null;
   const visible = events.filter((e) =>
-    (!activeTypes || activeTypes.includes(slotOf(e))) && (!subjectFilter || e.subject === subjectFilter));
+    (!activeTypes || activeTypes.includes(slotOf(e))));
   const countFor = (types: SlotType[] | null) => events.filter((e) => !types || types.includes(slotOf(e))).length;
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["events"] });
@@ -103,7 +101,7 @@ export default function Agenda() {
     mutationFn: (d: Draft) => {
       const body = {
         title: d.title, location: d.location || null, slot_type: d.slot,
-        subject: d.subject.trim() || null, color: d.color,
+        subject: d.subject.trim() || null,
         start: toLocalISO(fromInputs(d.date, d.start)), end: toLocalISO(fromInputs(d.date, d.end)),
       };
       return d.id ? api.events.update(d.id, body) : api.events.create(body);
@@ -148,16 +146,8 @@ export default function Agenda() {
     setSelected(null);
   }
 
-  // Matière choisie -> on reprend sa couleur, sauf si l'utilisateur a choisi une couleur à la main
-  function setSubject(subject: string) {
-    if (!draft) return;
-    const known = subjectColor(subject);
-    setDraft({ ...draft, subject, color: !draft.colorTouched && known ? known : draft.color });
-  }
   function setSlot(slot: SlotType) {
-    if (!draft) return;
-    const subjectKnown = subjectColor(draft.subject);
-    setDraft({ ...draft, slot, color: draft.colorTouched || subjectKnown ? draft.color : SLOT[slot].fallback });
+    if (draft) setDraft({ ...draft, slot });
   }
 
   return (
@@ -190,28 +180,6 @@ export default function Agenda() {
           );
         })}
       </div>
-
-      {/* Légende des matières (cliquable pour filtrer) */}
-      {subjects.length > 0 && (
-        <div className="mb-4 flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{t("subjects_legend")}</span>
-          <button onClick={() => setSubjectFilter(null)}
-            className={clsx("rounded-full px-2.5 py-1 text-xs font-medium transition",
-              !subjectFilter ? "bg-slate-800 text-slate-50" : "text-slate-500 hover:bg-slate-100")}>
-            {t("show_all_subjects")}
-          </button>
-          {subjects.map(([name, { color }]) => (
-            <button key={name} onClick={() => setSubjectFilter(subjectFilter === name ? null : name)} title={name}
-              className={clsx("flex max-w-[16rem] items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset transition",
-                subjectFilter === name ? "ring-2" : "ring-transparent hover:ring-slate-200",
-                subjectFilter && subjectFilter !== name && "opacity-50")}
-              style={{ backgroundColor: `${color}26`, ...(subjectFilter === name ? { boxShadow: `inset 0 0 0 2px ${color}` } : {}) }}>
-              <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />
-              <span className="truncate text-slate-700">{name}</span>
-            </button>
-          ))}
-        </div>
-      )}
 
       <Card className="p-3 sm:p-4">
         <FullCalendar
@@ -316,29 +284,13 @@ export default function Agenda() {
               </div>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
-              <div>
-                <label className="label">{t("subject")}</label>
-                <div className="relative">
-                  <span className="pointer-events-none absolute left-3 top-1/2 h-3 w-3 -translate-y-1/2 rounded-full" style={{ backgroundColor: draft.color }} />
-                  <input className="input pl-8" list="agenda-subjects" value={draft.subject} onChange={(e) => setSubject(e.target.value)} placeholder={t("subject_ph")} />
-                  <datalist id="agenda-subjects">{subjects.map(([name]) => <option key={name} value={name} />)}</datalist>
-                </div>
+            <div>
+              <label className="label">{t("subject")}</label>
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3 top-1/2 h-3 w-3 -translate-y-1/2 rounded-full" style={{ backgroundColor: SLOT[draft.slot].fallback }} />
+                <input className="input pl-8" list="agenda-subjects" value={draft.subject} onChange={(e) => setDraft({ ...draft, subject: e.target.value })} placeholder={t("subject_ph")} />
+                <datalist id="agenda-subjects">{subjects.map(([name]) => <option key={name} value={name} />)}</datalist>
               </div>
-              <div>
-                <label className="label">{t("subject_color")}</label>
-                <input type="color" className="h-[38px] w-14 cursor-pointer rounded-lg border border-slate-300 bg-surface p-1"
-                  value={draft.color} onChange={(e) => setDraft({ ...draft, color: e.target.value, colorTouched: true })} />
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {PALETTE.map((c) => (
-                <button type="button" key={c} onClick={() => setDraft({ ...draft, color: c, colorTouched: true })} title={c}
-                  className="flex h-6 w-6 items-center justify-center rounded-full ring-offset-2 ring-offset-surface transition hover:scale-110"
-                  style={{ backgroundColor: c, boxShadow: draft.color === c ? `0 0 0 2px rgb(var(--surface)), 0 0 0 4px ${c}` : undefined }}>
-                  {draft.color === c && <Check className="h-3.5 w-3.5 text-white" strokeWidth={3} />}
-                </button>
-              ))}
             </div>
 
             <div className="grid grid-cols-3 gap-2">

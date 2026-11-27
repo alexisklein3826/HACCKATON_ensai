@@ -40,11 +40,11 @@ export default function ScheduleGauge({ health }: { health: Health }) {
       <svg viewBox="0 0 400 220" className="h-48 w-full" role="img"
         aria-label={`${t("gauge_progress")} ${Math.round(p * 100)} %`}>
         <defs>
-          <filter id={`glow${id}`} x="-20%" y="-20%" width="140%" height="140%">
+          <filter id={`glow${id}`} filterUnits="userSpaceOnUse" x="0" y="0" width="400" height="220">
             <feGaussianBlur stdDeviation="5" result="b" />
             <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
           </filter>
-          <filter id={`shadow${id}`} x="-20%" y="-20%" width="140%" height="140%">
+          <filter id={`shadow${id}`} filterUnits="userSpaceOnUse" x="0" y="0" width="400" height="220">
             <feDropShadow dx="0" dy="2" stdDeviation="2.5" floodColor={g.from} floodOpacity="0.25" />
           </filter>
           <linearGradient id={`grad${id}`} gradientUnits="userSpaceOnUse" x1={CX - R} y1="0" x2={CX + R} y2="0">

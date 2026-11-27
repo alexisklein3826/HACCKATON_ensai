@@ -2,10 +2,13 @@
 import type { CalEvent, SlotType } from "../api";
 import type { Key } from "../i18n";
 
+const COURSE = "#3b82f6";
+
 export const SLOT: Record<SlotType, { badge: Key; long: Key; fallback: string }> = {
-  cm: { badge: "slot_cm", long: "slot_cm_long", fallback: "#3b82f6" },
-  td: { badge: "slot_td", long: "slot_td_long", fallback: "#0ea5e9" },
-  tp: { badge: "slot_tp", long: "slot_tp_long", fallback: "#6366f1" },
+  // Tous les cours (CM, TD, TP) partagent la même couleur : seul le badge les distingue
+  cm: { badge: "slot_cm", long: "slot_cm_long", fallback: COURSE },
+  td: { badge: "slot_td", long: "slot_td_long", fallback: COURSE },
+  tp: { badge: "slot_tp", long: "slot_tp_long", fallback: COURSE },
   perso: { badge: "slot_perso", long: "slot_perso_long", fallback: "#10b981" },
   groupe: { badge: "slot_groupe", long: "slot_groupe_long", fallback: "#f59e0b" },
   reunion: { badge: "slot_reunion", long: "slot_reunion_long", fallback: "#ec4899" },
@@ -32,7 +35,8 @@ export const PALETTE = ["#3b82f6", "#f97316", "#10b981", "#ec4899", "#8b5cf6", "
 const KIND_TO_SLOT: Record<CalEvent["kind"], SlotType> = { cours: "td", perso: "perso", tache: "groupe", reunion: "reunion" };
 
 export const slotOf = (e: CalEvent): SlotType => e.slot_type ?? KIND_TO_SLOT[e.kind];
-export const colorOf = (e: CalEvent): string => e.color ?? SLOT[slotOf(e)].fallback;
+/** Couleur d'affichage : une couleur par type de créneau (tous les cours en bleu) */
+export const colorOf = (e: CalEvent): string => SLOT[slotOf(e)].fallback;
 /** Libellé court à afficher dans la grille : la matière pour un cours importé, sinon le titre */
 export const labelOf = (e: CalEvent): string =>
   (e.subject && e.slot_type && ["cm", "td", "tp"].includes(e.slot_type) ? e.subject : e.title);
