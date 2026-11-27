@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
-import { Bell, Check, ClipboardList, KeyRound, Languages, LogOut, Palette, UserRound } from "lucide-react";
+import { Bell, Check, ClipboardList, KeyRound, Languages, LogOut, Palette, Trash2, UserRound } from "lucide-react";
 import NotificationSettings from "../components/NotificationSettings";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
@@ -10,7 +10,7 @@ import ProfileSurvey from "../components/ProfileSurvey";
 import { useAuth } from "../auth";
 import { ThemeGrid } from "../components/Logo";
 import ProfileEditor from "../components/ProfileEditor";
-import { Button, Card, PageHeader } from "../components/ui";
+import { Button, Card, Modal, PageHeader } from "../components/ui";
 import { LANGS, useI18n } from "../i18n";
 
 function Section({ icon, title, sub, children }: { icon: ReactNode; title: string; sub?: string; children: ReactNode }) {
@@ -37,6 +37,14 @@ export default function Settings() {
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
+
+  const [delOpen, setDelOpen] = useState(false);
+  const [delPassword, setDelPassword] = useState("");
+  const del = useMutation({
+    mutationFn: () => api.deleteAccount(user?.google ? null : delPassword),
+    onSuccess: () => { toast.success(t("account_deleted")); logout(); },
+    onError: (e) => toast.error(tErr(e)),
+  });
 
   const change = useMutation({
     mutationFn: () => api.changePassword(current, next),
@@ -118,7 +126,30 @@ export default function Settings() {
         <Section icon={<LogOut className="h-4 w-4" />} title={t("session")} sub={t("logout_sub")}>
           <Button variant="danger" onClick={() => { navigate("/login", { replace: true }); logout(); }}><LogOut className="h-4 w-4" /> {t("logout")}</Button>
         </Section>
+
+        <Section icon={<Trash2 className="h-4 w-4" />} title={t("delete_account")} sub={t("delete_account_sub")}>
+          <Button variant="ghost" className="text-rose-600 ring-1 ring-rose-200 hover:bg-rose-50" onClick={() => setDelOpen(true)}>
+            <Trash2 className="h-4 w-4" /> {t("delete_account")}
+          </Button>
+        </Section>
       </div>
+
+      <Modal open={delOpen} onClose={() => { setDelOpen(false); setDelPassword(""); }} title={t("delete_account_q")}
+        footer={<>
+          <Button variant="secondary" onClick={() => setDelOpen(false)}>{t("cancel")}</Button>
+          <Button variant="danger" loading={del.isPending} disabled={!user?.google && !delPassword} onClick={() => del.mutate()}>
+            {t("delete_account_confirm")}
+          </Button>
+        </>}>
+        <p className="text-sm text-slate-600">{t("delete_account_text")}</p>
+        {!user?.google && (
+          <div className="mt-4">
+            <label className="label" htmlFor="delpw">{t("current_password")}</label>
+            <input id="delpw" type="password" className="input" autoComplete="current-password" value={delPassword}
+              onChange={(e) => setDelPassword(e.target.value)} onKeyDown={(e) => e.key === "Enter" && delPassword && del.mutate()} />
+          </div>
+        )}
+      </Modal>
     </>
   );
 }

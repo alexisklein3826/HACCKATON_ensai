@@ -100,11 +100,8 @@ def get_group(group_id: int, session: SessionDep, user: CurrentUser):
 
 @router.delete("/{group_id}/leave", status_code=204)
 def leave_group(group_id: int, session: SessionDep, user: CurrentUser):
-    """Quitter un groupe : on se retire de ses tâches (le co-équipier suivant prend le relais, les heures
-    sont replanifiées), on supprime ses sessions et réunions futures du groupe, ses réponses aux
-    questionnaires des projets ; si on était propriétaire, le membre le plus ancien le devient."""
-    group = require_member(session, group_id, user)
-    _remove_member(session, group, user)
+    _remove_member(session, require_member(session, group_id, user), user)
+    session.commit()
 
 
 @router.delete("/{group_id}/members/{user_id}", status_code=204)
@@ -119,10 +116,14 @@ def remove_member(group_id: int, user_id: int, session: SessionDep, user: Curren
     if target is None or session.get(Membership, (user_id, group_id)) is None:
         raise HTTPException(404, "Ce membre ne fait pas partie du groupe")
     _remove_member(session, group, target)
+    session.commit()
     dispatch([user_id], "Retiré du groupe", f"Vous avez été retiré du groupe « {group.name} »", "/groupes", mail=False)
 
 
 def _remove_member(session: Session, group: Group, user) -> None:
+    """Quitter un groupe : on se retire de ses tâches (le co-équipier suivant prend le relais, les heures
+    sont replanifiées), on supprime ses sessions et réunions futures du groupe, ses réponses aux
+    questionnaires des projets ; si on était propriétaire, le membre le plus ancien le devient (sans commit)."""
     from app.models import Project, ProjectAnswer, Task, TaskMember
     from app.routers.projects import schedule_task
 
@@ -160,7 +161,6 @@ def _remove_member(session: Session, group: Group, user) -> None:
             session.add(group)
     for t, p in {t.id: (t, p) for t, p in touched}.values():
         schedule_task(session, t, p)
-    session.commit()
 
 
 @router.post("/{group_id}/slots", response_model=list[SlotOut])

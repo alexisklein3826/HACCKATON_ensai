@@ -142,6 +142,12 @@ def delete_project(project_id: int, session: SessionDep, user: CurrentUser):
     p = _get_project(session, project_id, user)
     if p.created_by != user.id and not is_owner(session, p.group_id, user.id):
         raise HTTPException(403, "Seuls le créateur du projet et le propriétaire du groupe peuvent le supprimer")
+    purge_project(session, p)
+    session.commit()
+
+
+def purge_project(session: Session, p: Project) -> None:
+    """Supprime un projet et tout ce qui en dépend (sans commit)."""
     for t in session.exec(select(Task).where(Task.project_id == p.id)).all():
         for ev in session.exec(select(Event).where(Event.task_id == t.id)):
             session.delete(ev)
@@ -152,8 +158,8 @@ def delete_project(project_id: int, session: SessionDep, user: CurrentUser):
     from app.routers.collab import purge_project_collab  # commentaires, co-équipiers, sondages
     purge_project_collab(session, p.id)
     purge_project_chat(session, p.id)
+    session.flush()
     session.delete(p)
-    session.commit()
 
 
 @router.patch("/tasks/{task_id}", response_model=TaskRead)

@@ -9,7 +9,7 @@ from sqlmodel import Session, func, select
 from app.auth import create_token, hash_password, verify_password
 from app.deps import CurrentUser, SessionDep
 from app.models import User
-from app.schemas import AuthConfig, GoogleIn, LoginIn, MeRead, MeUpdate, PasswordChange, RegisterIn, TokenOut
+from app.schemas import AuthConfig, DeleteAccountIn, GoogleIn, LoginIn, MeRead, MeUpdate, PasswordChange, RegisterIn, TokenOut
 from app.services.notify import cfg, push_key, smtp_ready
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -147,3 +147,13 @@ def change_password(data: PasswordChange, session: SessionDep, user: CurrentUser
     user.password_hash = hash_password(data.new_password)
     session.add(user)
     session.commit()
+
+
+@router.post("/delete-account", status_code=204)
+def delete_my_account(data: DeleteAccountIn, session: SessionDep, user: CurrentUser):
+    """Suppression définitive du compte (mot de passe demandé, sauf compte Google)."""
+    from app.services.account import delete_account
+
+    if not user.google_sub and not verify_password(data.password or "", user.password_hash):
+        raise HTTPException(400, "Mot de passe actuel incorrect")
+    delete_account(session, user)

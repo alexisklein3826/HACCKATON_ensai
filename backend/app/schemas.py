@@ -80,6 +80,10 @@ class RegisterIn(BaseModel):
     email: Optional[str] = Field(default=None, max_length=254, pattern=EMAIL_PATTERN)
 
 
+class DeleteAccountIn(BaseModel):
+    password: Optional[str] = None  # inutile pour un compte Google
+
+
 class PasswordChange(BaseModel):
     current_password: str
     new_password: str = Field(min_length=6, max_length=128)

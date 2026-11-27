@@ -103,6 +103,7 @@ export const api = {
     unsubscribe: (endpoint: string) => request<void>("/push/unsubscribe", { body: { endpoint } }),
     test: () => request<{ sent: number }>("/push/test", { method: "POST" }),
   },
+  deleteAccount: (password: string | null) => request<void>("/auth/delete-account", { body: { password } }),
   changePassword: (current_password: string, new_password: string) =>
     request<void>("/auth/change-password", { body: { current_password, new_password } }),
 

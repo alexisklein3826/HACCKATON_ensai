@@ -383,10 +383,16 @@ def plan_revisions(hours: float, start: datetime, exam_date: datetime, busy: lis
     span = end - start
     sessions: list[Interval] = []
     leftover = 0.0
+    start = start + timedelta(minutes=-start.minute % 15)  # au quart d'heure
+    span = end - start
+    placed = 0.0
     for a, b, share in ((0.0, 0.4, 0.2), (0.4, 0.75, 0.3), (0.75, 1.0, 0.5)):
-        want = hours * share + leftover
+        # demi-heures entières (pas de séance de 6 min) ; la dernière phase prend tout le reste
+        want = round((hours * share + leftover) * 2) / 2 if b < 1 else hours - placed
         got = place_sessions(want, start + span * a, start + span * b, busy + sessions,
                              max_chunk=timedelta(minutes=90), **prefs)
-        leftover = max(0.0, want - sum((e - s).total_seconds() / 3600 for s, e in got))
+        got_h = sum((e - s).total_seconds() / 3600 for s, e in got)
+        placed += got_h
+        leftover = max(0.0, want - got_h)
         sessions += got
     return sorted(sessions)

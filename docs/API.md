@@ -190,3 +190,8 @@ sessions et réunions futures du groupe sont supprimées ; si on était proprié
 
 Rappels automatiques (boucle de fond toutes les 10 min, `GP_REMINDERS=0` pour couper) : notifications `reminder_task` (tâche < 24 h),
 `reminder_project` (rendu < 24 h), `reminder_meeting` (réunion < 1 h), `reminder_exam` (examen < 24 h) + push + mail, une seule fois (table `reminders_sent`).
+
+## Compte
+| Méthode | Route | Corps | Réponse |
+|---|---|---|---|
+| POST | `/auth/delete-account` | `{password}` (inutile pour un compte Google) | 204 ; quitte ses groupes (tâches transmises, propriété transmise ; groupe supprimé si dernier membre), supprime ses messages, commentaires, sondages, votes et toutes ses données perso ; les fichiers partagés restent au groupe |
