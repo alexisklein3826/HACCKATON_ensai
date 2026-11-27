@@ -4,7 +4,9 @@ export type EventKind = "cours" | "perso" | "reunion" | "tache";
 export type CalEvent = {
   id: number; title: string; start: string; end: string; kind: EventKind;
   location: string | null; group_id: number | null; task_id: number | null;
+  subject: string | null; slot_type: SlotType | null; color: string | null;
 };
+export type SlotType = "cm" | "td" | "tp" | "perso" | "groupe" | "reunion" | "autre";
 export type Group = { id: number; name: string; invite_code: string; created_by: number; members: User[] };
 export type Slot = { start: string; end: string };
 export type ProjectType = "rapport" | "oral" | "code" | "mixte";
@@ -86,7 +88,7 @@ export const api = {
 
   events: {
     list: (start?: string, end?: string) => request<CalEvent[]>(`/events${qs({ start, end })}`),
-    create: (e: { title: string; start: string; end: string; kind?: EventKind; location?: string | null }) =>
+    create: (e: { title: string; start: string; end: string; kind?: EventKind; location?: string | null; subject?: string | null; slot_type?: SlotType; color?: string | null }) =>
       request<CalEvent>("/events", { body: e }),
     update: (id: number, e: Partial<CalEvent>) => request<CalEvent>(`/events/${id}`, { method: "PATCH", body: e }),
     remove: (id: number) => request<void>(`/events/${id}`, { method: "DELETE" }),

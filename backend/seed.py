@@ -185,7 +185,7 @@ def main() -> None:
         nxt = common_slot(s, ids, now + timedelta(days=1), now + timedelta(days=5))
         for title, st in [("Réunion de lancement — Projet Stat", kickoff), ("Point d'avancement — Projet Stat", nxt)]:
             for u in users.values():
-                s.add(Event(owner_id=u.id, title=title, kind="reunion", group_id=g.id, start=st,
+                s.add(Event(owner_id=u.id, title=title, kind="reunion", slot_type="reunion", group_id=g.id, start=st,
                             end=st + timedelta(hours=1), uid=f"seed-{title}"))
         s.commit()
 

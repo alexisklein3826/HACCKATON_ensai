@@ -66,6 +66,9 @@ class Event(SQLModel, table=True):
     group_id: Optional[int] = Field(default=None, foreign_key="groups.id")
     task_id: Optional[int] = Field(default=None, foreign_key="tasks.id")
     uid: Optional[str] = Field(default=None, index=True)  # UID iCalendar (dédoublonnage import)
+    subject: Optional[str] = None  # matière (extraite du .ics ou choisie)
+    slot_type: Optional[str] = None  # cm | td | tp | perso | groupe | reunion | autre
+    color: Optional[str] = None  # couleur de la matière (#rrggbb)
 
 
 class GroupFile(SQLModel, table=True):

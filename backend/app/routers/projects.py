@@ -39,7 +39,7 @@ def schedule_task(session: Session, task: Task, project: Project) -> None:
         select(Event).where(Event.owner_id == task.assignee_id, Event.end > start, Event.start < task.due))]
     for s, e in place_sessions(task.est_hours, start, task.due, busy):
         session.add(Event(owner_id=task.assignee_id, title=f"{task.title} · {project.title}", start=s, end=e,
-                          kind="tache", group_id=project.group_id, task_id=task.id))
+                          kind="tache", slot_type="groupe", subject=project.title, group_id=project.group_id, task_id=task.id))
 
 
 @router.get("/groups/{group_id}/projects", response_model=list[ProjectRead])

@@ -7,16 +7,50 @@ from sqlmodel import Session, select
 from app.deps import CurrentUser, SessionDep
 from app.models import Event
 from app.schemas import EventIn, EventRead, EventUpdate, ImportResult
-from app.services.ics import parse_ics
+from app.services.ics import INFO_COLOR, PALETTE, classify, parse_ics
 
 router = APIRouter(prefix="/events", tags=["agenda"])
 
 MAX_ICS_BYTES = 5 * 1024 * 1024
+# type de créneau -> kind historique (utilisé par les créneaux communs, le tableau de bord…)
+SLOT_TO_KIND = {"cm": "cours", "td": "cours", "tp": "cours", "perso": "perso", "groupe": "tache",
+                "reunion": "reunion", "autre": "perso"}
+KIND_TO_SLOT = {"cours": "td", "perso": "perso", "tache": "groupe", "reunion": "reunion"}
+
+
+def subject_colors(session: Session, user_id: int) -> dict[str, str]:
+    rows = session.exec(select(Event.subject, Event.color).where(
+        Event.owner_id == user_id, Event.subject.is_not(None), Event.color.is_not(None))).all()
+    return {s: c for s, c in rows}
+
+
+def assign_colors(session: Session, user_id: int) -> None:
+    """Donne une couleur stable à chaque matière sans couleur. Coloration de graphe : deux matières
+    qui ont cours la même semaine n'ont jamais la même couleur (la plus fréquente choisit d'abord)."""
+    colors = subject_colors(session, user_id)
+    rows = session.exec(select(Event).where(Event.owner_id == user_id, Event.subject.is_not(None),
+                                            Event.slot_type != "autre")).all()
+    weeks: dict[str, set] = {}
+    for ev in rows:
+        weeks.setdefault(ev.subject, set()).add(ev.start.isocalendar()[:2])
+    todo = [ev for ev in rows if ev.color is None]
+    usage: dict[str, int] = {}
+    for c in colors.values():
+        usage[c] = usage.get(c, 0) + 1
+    for subj in sorted({ev.subject for ev in todo} - set(colors), key=lambda s: -len(weeks[s])):
+        taken = {colors[o] for o in colors if weeks.get(o, set()) & weeks[subj]}
+        options = [c for c in PALETTE if c not in taken] or PALETTE
+        colors[subj] = min(options, key=lambda c: usage.get(c, 0))  # répartit aussi les couleurs
+        usage[colors[subj]] = usage.get(colors[subj], 0) + 1
+    for ev in session.exec(select(Event).where(Event.owner_id == user_id, Event.subject.is_not(None),
+                                               Event.color.is_(None))).all():
+        ev.color = INFO_COLOR if ev.slot_type == "autre" else colors[ev.subject]
+        session.add(ev)
 
 
 def import_ics_for_user(session: Session, user_id: int, data: bytes) -> ImportResult:
-    """Importe un .ics dans l'agenda d'un utilisateur (kind=cours), dédoublonné par UID.
-    Réutilisé par seed.py."""
+    """Importe un .ics dans l'agenda d'un utilisateur, dédoublonné par UID ; déduit matière,
+    type (CM/TD/TP…) et couleur. Réutilisé par seed.py."""
     parsed = parse_ics(data)
     existing = set(session.exec(select(Event.uid).where(Event.owner_id == user_id, Event.uid.is_not(None))))
     imported = skipped = 0
@@ -24,11 +58,31 @@ def import_ics_for_user(session: Session, user_id: int, data: bytes) -> ImportRe
         if e["uid"] in existing:
             skipped += 1
             continue
-        session.add(Event(owner_id=user_id, kind="cours", **e))
+        subject, slot = classify(e["title"], e["location"])
+        session.add(Event(owner_id=user_id, kind=SLOT_TO_KIND[slot], subject=subject, slot_type=slot, **e))
         existing.add(e["uid"])
         imported += 1
+    session.flush()
+    assign_colors(session, user_id)
     session.commit()
     return ImportResult(imported=imported, skipped=skipped)
+
+
+def backfill_events(session: Session) -> None:
+    """Classe les événements créés avant l'ajout matière/type/couleur (bases existantes)."""
+    old = session.exec(select(Event).where(Event.slot_type.is_(None))).all()
+    if not old:
+        return
+    for ev in old:
+        if ev.kind == "cours":
+            ev.subject, ev.slot_type = classify(ev.title, ev.location)
+        else:
+            ev.slot_type = KIND_TO_SLOT.get(ev.kind, "perso")
+        session.add(ev)
+    session.flush()
+    for uid in {ev.owner_id for ev in old}:
+        assign_colors(session, uid)
+    session.commit()
 
 
 def _own_event(session: Session, event_id: int, user_id: int) -> Event:
@@ -56,6 +110,14 @@ def list_events(
 @router.post("", response_model=EventRead, status_code=201)
 def create_event(data: EventIn, session: SessionDep, user: CurrentUser):
     ev = Event(owner_id=user.id, **data.model_dump())
+    if ev.slot_type:
+        ev.kind = SLOT_TO_KIND[ev.slot_type]
+    else:
+        ev.slot_type = KIND_TO_SLOT.get(ev.kind, "perso")
+    if ev.subject:
+        ev.subject = ev.subject.strip()
+        if not ev.color:  # même couleur que les autres événements de cette matière
+            ev.color = subject_colors(session, user.id).get(ev.subject)
     session.add(ev)
     session.commit()
     session.refresh(ev)
@@ -65,8 +127,11 @@ def create_event(data: EventIn, session: SessionDep, user: CurrentUser):
 @router.patch("/{event_id}", response_model=EventRead)
 def update_event(event_id: int, data: EventUpdate, session: SessionDep, user: CurrentUser):
     ev = _own_event(session, event_id, user.id)
-    for k, v in data.model_dump(exclude_unset=True).items():
+    changes = data.model_dump(exclude_unset=True)
+    for k, v in changes.items():
         setattr(ev, k, v)
+    if changes.get("slot_type"):
+        ev.kind = SLOT_TO_KIND[ev.slot_type]
     if ev.end <= ev.start:
         raise HTTPException(422, "end doit être après start")
     session.add(ev)

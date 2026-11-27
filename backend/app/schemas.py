@@ -6,6 +6,8 @@ from pydantic import BaseModel, Field, model_validator
 
 EventKind = Literal["cours", "perso", "reunion", "tache"]
 ProjectType = Literal["rapport", "oral", "code", "mixte"]
+SlotType = Literal["cm", "td", "tp", "perso", "groupe", "reunion", "autre"]
+Color = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
 TaskStatus = Literal["todo", "doing", "done"]
 
 
@@ -55,6 +57,9 @@ class EventIn(_Interval):
     end: datetime
     kind: EventKind = "perso"
     location: Optional[str] = None
+    subject: Optional[str] = Field(default=None, max_length=80)
+    slot_type: Optional[SlotType] = None
+    color: Optional[str] = Color
 
 
 class EventUpdate(_Interval):
@@ -63,6 +68,9 @@ class EventUpdate(_Interval):
     end: Optional[datetime] = None
     kind: Optional[EventKind] = None
     location: Optional[str] = None
+    subject: Optional[str] = Field(default=None, max_length=80)
+    slot_type: Optional[SlotType] = None
+    color: Optional[str] = Color
 
 
 class EventRead(BaseModel):
@@ -74,6 +82,9 @@ class EventRead(BaseModel):
     location: Optional[str]
     group_id: Optional[int]
     task_id: Optional[int]
+    subject: Optional[str] = None
+    slot_type: Optional[str] = None
+    color: Optional[str] = None
 
 
 class ImportResult(BaseModel):

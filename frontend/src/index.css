@@ -72,4 +72,11 @@
 .fc .fc-col-header-cell-cushion, .fc .fc-daygrid-day-number { text-transform: capitalize; font-weight: 600; color: rgb(var(--slate-600)); }
 .fc .fc-timegrid-slot-label-cushion { color: rgb(var(--slate-500)); }
 .fc .fc-timegrid-slot { height: 2.2em; }
-[data-mode="dark"] .fc .fc-event { filter: saturate(0.9) brightness(0.95); }
+
+
+/* Cartes d'événements de l'agenda : fond teinté à la couleur de la matière, liseré à gauche */
+.fc .cf-event { border-radius: 8px; border-width: 0 0 0 4px; box-shadow: none; transition: filter 0.15s ease; }
+.fc .cf-event:hover { filter: brightness(1.08); }
+.fc .fc-timegrid-event.cf-event .fc-event-main { padding: 0; color: rgb(var(--slate-900)); }
+.fc .fc-daygrid-event.cf-event { margin-top: 2px; padding: 1px 0; }
+.fc .fc-timegrid-event-harness-inset .cf-event { box-shadow: 0 0 0 1px rgb(var(--surface)); }

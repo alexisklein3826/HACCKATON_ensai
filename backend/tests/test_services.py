@@ -65,3 +65,15 @@ def test_ics_roundtrip():
     events = [{"uid": "a@x", "title": "Économétrie", "start": h(8, 30), "end": h(10), "location": "Amphi 1"}]
     parsed = parse_ics(build_ics(events))
     assert parsed == events
+
+
+def test_classify_pamplemousse_titles():
+    from app.services.ics import classify
+    assert classify("Probabilités 1ASTA04-M - François PORTIER", "Amphi") == ("Probabilités", "cm")
+    assert classify("Bases de données relationnelles 1AINF03 - Olivier ", "215*") == ("Bases de données relationnelles", "tp")
+    assert classify("Anglais S1 1AHUM01 - Clare LAVELLE", "117") == ("Anglais S1", "td")
+    assert classify("Compléments de probabilité - M 1ASTA08-M - X", "201") == ("Compléments de probabilité", "td")
+    assert classify("Projet statistique 1ASTA15 - X", "120") == ("Projet statistique", "groupe")
+    assert classify("Introduction à la statistique Inférentielle 1ASTA0", "Amphi") == ("Introduction à la statistique Inférentielle", "cm")
+    assert classify("Sport SPORT -", None) == ("Sport", "perso")
+    assert classify("Vacances scolaires - Holidays  -", None)[1] == "autre"

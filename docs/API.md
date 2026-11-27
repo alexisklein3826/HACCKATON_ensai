@@ -8,7 +8,8 @@ Toute modification de ce contrat → 1 ligne dans `docs/DECISIONS.md`.
 ## Types
 ```ts
 User        { id, username, display_name, color }            // color = "#rrggbb"
-Event       { id, title, start, end, kind, location|null, group_id|null, task_id|null }
+Event       { id, title, start, end, kind, location|null, group_id|null, task_id|null, subject|null, slot_type|null, color|null }
+            // slot_type: "cm"|"td"|"tp"|"perso"|"groupe"|"reunion"|"autre" (déduit à l import .ics) ; color = couleur de la matière
             // kind: "cours" | "perso" | "reunion" | "tache"
 Group       { id, name, invite_code, created_by, members: User[] }
 Slot        { start, end }                                    // fenêtre libre >= durée demandée
@@ -37,7 +38,7 @@ Alert       { code: "late"|"unassigned"|"overloaded"|"underloaded"|"behind", par
 | Méthode | Route | Corps | Réponse |
 |---|---|---|---|
 | GET | `/events?start=&end=` | — | `Event[]` (triés, filtrés sur la période) |
-| POST | `/events` | `{title, start, end, kind?, location?}` | 201 `Event` |
+| POST | `/events` | `{title, start, end, kind?, location?, subject?, slot_type?, color?}` | 201 `Event` (couleur de la matière reprise si absente) |
 | PATCH | `/events/{id}` | champs partiels | `Event` |
 | DELETE | `/events/{id}` | — | 204 |
 | POST | `/events/import-ics` | multipart `file` (.ics, 5 Mo max) | `{imported, skipped}` (kind=cours, dédoublonné par UID) |

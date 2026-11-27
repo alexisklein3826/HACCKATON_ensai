@@ -32,6 +32,7 @@ def test_ics_import_dedup(client):
     assert r.json() == {"imported": 0, "skipped": 1}
     evs = client.get("/api/events", headers=a["h"]).json()
     assert evs[0]["kind"] == "cours" and evs[0]["start"] == "2026-12-01T08:30:00"
+    assert evs[0]["subject"] == "Stat" and evs[0]["slot_type"] == "td" and evs[0]["color"]
     bad = client.post("/api/events/import-ics", headers=a["h"], files={"file": ("x.ics", b"nope", "text/calendar")})
     assert bad.status_code == 400
 

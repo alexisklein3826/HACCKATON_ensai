@@ -1,4 +1,5 @@
 """Import / export iCalendar (.ics) — emplois du temps étudiants (ADE, Google, Outlook)."""
+import re
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
@@ -14,6 +15,49 @@ def _to_local(value) -> datetime:
     if isinstance(value, date):
         return datetime.combine(value, time(0))
     raise ValueError(f"Date invalide : {value!r}")
+
+
+# --- Matière & type de créneau --------------------------------------------------
+# Titres Pamplemousse : « <Matière> <CODE>[-M] - <Enseignant> », parfois tronqués à ~50 caractères.
+_CODE = re.compile(r"\s+(1A[A-Z]{3}\d{2})(?:-[A-Z]+)?\b")
+_PARTIAL_CODE = re.compile(r"\s+1A[A-Z]{0,4}\d?$")
+_INFO = re.compile(r"vacances|f[ée]ri[ée]|rentr[ée]e|rattrapage|holiday", re.I)
+_GROUP_CODES = {"1ASTA12", "1ASTA15", "1AECO07"}  # projets encadrés
+
+# Palette lisible en clair comme en sombre (attribuée par matière, sans doublon par utilisateur)
+PALETTE = ["#3b82f6", "#f97316", "#10b981", "#ec4899", "#8b5cf6", "#eab308", "#06b6d4", "#ef4444",
+           "#84cc16", "#6366f1", "#14b8a6", "#f43f5e", "#a855f7", "#0ea5e9", "#d97706", "#22c55e"]
+INFO_COLOR = "#94a3b8"
+
+
+def classify(title: str, location: str | None) -> tuple[str, str]:
+    """(matière, type) à partir du titre et de la salle d'un cours importé.
+    type : cm (amphi) | tp (salle info « * ») | td (autre salle) | groupe (projets) | perso (sport) | autre (infos)."""
+    t = " ".join(title.split())
+    m = _CODE.search(t)
+    if m:
+        subject, code = t[: m.start()], m.group(1)
+    else:
+        subject, code = re.split(r"\s+-\s+|\s+-$", t)[0], None
+        cut_code = _PARTIAL_CODE.search(subject)  # tronqué au milieu du code : on retire le bout de code
+        subject = _PARTIAL_CODE.sub("", subject)
+        if len(t) >= 48 and " - " not in t and not cut_code:
+            subject = subject.rstrip(" ,") + "…"  # titre tronqué par l'export
+    subject = re.sub(r"\s+-\s*M$", "", subject).strip(" -") or "Cours"
+    loc = (location or "").lower()
+    if _INFO.search(t):
+        kind = "autre"
+    elif subject.lower().startswith("sport"):
+        kind, subject = "perso", "Sport"
+    elif code in _GROUP_CODES or subject.lower().startswith("projet"):
+        kind = "groupe"
+    elif "amphi" in loc:
+        kind = "cm"
+    elif loc.endswith("*"):
+        kind = "tp"
+    else:
+        kind = "td"
+    return subject, kind
 
 
 def parse_ics(data: bytes) -> list[dict]:

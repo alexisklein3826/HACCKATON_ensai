@@ -98,7 +98,7 @@ def create_meeting(group_id: int, data: MeetingIn, session: SessionDep, user: Cu
     group = require_member(session, group_id, user)
     meeting_uid = f"meeting-{uuid.uuid4()}"
     events = [
-        Event(owner_id=m.id, title=data.title, start=data.start, end=data.end, kind="reunion",
+        Event(owner_id=m.id, title=data.title, start=data.start, end=data.end, kind="reunion", slot_type="reunion",
               location=data.location, group_id=group.id, uid=meeting_uid)
         for m in group_members(session, group_id)
     ]
