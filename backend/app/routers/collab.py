@@ -7,6 +7,7 @@ from app.models import (Event, Notification, Poll, PollOption, PollVote, Project
                         User)
 from app.routers.chat import _excerpt, _mentioned_ids
 from app.routers.projects import schedule_task, task_people, task_read
+from app.services.notify import dispatch
 from app.schemas import CommentIn, CommentOut, PollIn, PollOptionOut, PollOut, TaskRead, VoteIn
 
 router = APIRouter(tags=["collaboration"])
@@ -21,12 +22,22 @@ def _task(session: Session, task_id: int, user: User) -> tuple[Task, Project]:
     return t, p
 
 
+PUSH_TITLE = {
+    "task_mention": "{name} vous a mentionné sur une tâche", "task_comment": "{name} a commenté une de vos tâches",
+    "task_join": "{name} vous rejoint sur une tâche", "poll": "{name} a lancé un sondage",
+}
+
+
 def _notify(session: Session, user_ids: set[int], kind: str, actor: User, project: Project, excerpt: str,
             task_id: int | None = None, poll_id: int | None = None) -> None:
-    for uid in user_ids:
-        if uid != actor.id:
-            session.add(Notification(user_id=uid, kind=kind, actor_id=actor.id, project_id=project.id,
-                                     task_id=task_id, poll_id=poll_id, excerpt=_excerpt(excerpt)))
+    targets = {uid for uid in user_ids if uid != actor.id}
+    for uid in targets:
+        session.add(Notification(user_id=uid, kind=kind, actor_id=actor.id, project_id=project.id,
+                                 task_id=task_id, poll_id=poll_id, excerpt=_excerpt(excerpt)))
+    # push (même appli fermée) + mail pour les mentions : le clic ouvre directement la tâche / le sondage
+    path = f"/projets/{project.id}?tache={task_id}" if task_id else f"/projets/{project.id}?sondage={poll_id}"
+    dispatch(targets, PUSH_TITLE[kind].format(name=actor.display_name),
+             f"{project.title}\n« {_excerpt(excerpt, 300)} »", path, mail=kind == "task_mention")
 
 
 # --- Commentaires de tâche ------------------------------------------------------------

@@ -31,6 +31,19 @@ export const notifLink = (n: Pick<AppNotification, "group_id" | "project_id" | "
       : n.project_id === null ? "/" // invitation à une réunion : réponse depuis le tableau de bord
         : `${chatLink(n.group_id, n.project_id)}&salon=${n.channel_id ?? ""}${n.message_id ? `&msg=${n.message_id}` : ""}`;
 
+/** Toast dont le titre et le texte ouvrent la page concernée (en plus du bouton « Voir »). */
+function clickableToast(title: string, description: string, open: () => void, label: string) {
+  const id = toast(
+    <button type="button" className="w-full cursor-pointer text-left font-semibold" onClick={() => { toast.dismiss(id); open(); }}>{title}</button>,
+    {
+      description: description
+        ? <button type="button" className="w-full cursor-pointer text-left" onClick={() => { toast.dismiss(id); open(); }}>{description}</button>
+        : undefined,
+      action: { label, onClick: open },
+    },
+  );
+}
+
 type Ctx = { data?: NotificationsSummary; markRead: (ids?: number[]) => void; refresh: () => void };
 const NotifCtx = createContext<Ctx>({ markRead: () => {}, refresh: () => {} });
 export const useNotifications = () => useContext(NotifCtx);
@@ -72,10 +85,8 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
         const who = n.actor?.display_name ?? "";
         const title = t(KIND[n.kind].label, { name: who, channel: n.channel_name ?? "" });
         const where = `${n.project_title ?? ""}${n.channel_name ? ` · #${n.channel_name}` : ""}`;
-        toast(title, {
-          description: n.excerpt ? `${where} — ${n.excerpt}` : where,
-          action: { label: t("notif_open"), onClick: () => { read.mutate([n.id]); navigate(notifLink(n)); } },
-        });
+        const open = () => { read.mutate([n.id]); navigate(notifLink(n)); };
+        clickableToast(title, n.excerpt ? `${where} — ${n.excerpt}` : where, open, t("notif_open"));
         system(title, n.excerpt || where, notifLink(n), `n${n.id}`);
       });
       if (fresh.length && prefs.sound) ding();
@@ -91,7 +102,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
           const title = t("notif_new_messages", { n: p.unread - before, project: p.project_title });
           const url = chatLink(p.group_id, p.project_id);
           const here = new URLSearchParams(location.search);
-          if (!(here.get("tab") === "discussion" && Number(here.get("projet")) === p.project_id)) toast(title, { action: { label: t("notif_open"), onClick: () => navigate(url) } });
+          if (!(here.get("tab") === "discussion" && Number(here.get("projet")) === p.project_id)) clickableToast(title, "", () => navigate(url), t("notif_open"));
           system(title, "", url, `p${p.project_id}`);
           if (prefs.sound) ding();
         }
