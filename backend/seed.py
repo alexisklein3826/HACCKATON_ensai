@@ -289,6 +289,7 @@ def seed_stat_project(s: Session, g: Group, users: dict[str, User], now: datetim
         doing.status = "doing"
         doing.due = max(doing.start + timedelta(hours=2), (now + timedelta(hours=22)).replace(minute=0))
         add_member(doing, a)
+        doing.done_hours = round(doing.est_hours * 0.4 * 2) / 2  # avancement partiel déclaré
     s.flush()
     for t in tasks:
         schedule_task(s, t, p)
@@ -393,6 +394,7 @@ def seed_collab(s: Session, p: Project, eco: Project, tasks: list[Task], users: 
             acts.append((min(t.due, ago(days=1)) - timedelta(hours=3), who, p, "task_status", f"done|{t.title}", t.id))
         elif t.status == "doing":
             acts.append((ago(hours=26), who, p, "task_status", f"doing|{t.title}", t.id))
+            acts.append((ago(hours=4), who, p, "task_progress", f"{t.done_hours:g}/{t.est_hours:g}|{t.title}", t.id))
     for at, who, proj, kind, label, tid in sorted(acts, key=lambda x: x[0]):
         s.add(Activity(project_id=proj.id, actor_id=who.id, kind=kind, label=label[:200], task_id=tid, created_at=at))
     s.commit()

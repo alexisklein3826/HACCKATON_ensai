@@ -60,6 +60,7 @@ class Task(SQLModel, table=True):
     status: str = "todo"  # todo | doing | done
     order: int = 0
     skill: Optional[str] = None  # code | stats | redaction | oral | biblio | forme
+    done_hours: float = 0.0  # heures déjà faites (avancement partiel)
 
 
 class Event(SQLModel, table=True):

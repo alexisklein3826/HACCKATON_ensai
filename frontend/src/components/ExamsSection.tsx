@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { GraduationCap, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { GraduationCap, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { api, examApi, type Exam } from "../api";
 import { useI18n, type Key } from "../i18n";
 import { SLOT } from "../lib/agenda";
-import { addDays, fmtDate, fmtDayLong, fmtH, fmtTime, fromInputs, toDateInput, toLocalISO } from "../lib/dates";
+import { addDays, fmtDate, fmtDayLong, fmtH, fmtTime, fromInputs, toDateInput, toLocalISO, toTimeInput } from "../lib/dates";
 import { Button, Card, ProgressBar } from "./ui";
 
 const TEAL = SLOT.revision.fallback;
@@ -18,7 +18,23 @@ function ExamCard({ exam }: { exam: Exam }) {
   const { t, tErr } = useI18n();
   const qc = useQueryClient();
   const [confirm, setConfirm] = useState(false);
+  const [edit, setEdit] = useState(false);
+  const [hours, setHours] = useState(String(exam.prep_hours));
+  const [date, setDate] = useState(toDateInput(new Date(exam.date)));
+  const [time, setTime] = useState(toTimeInput(new Date(exam.date)));
   const refresh = () => { qc.invalidateQueries({ queryKey: ["exams"] }); qc.invalidateQueries({ queryKey: ["events"] }); };
+  const update = useMutation({
+    mutationFn: () => examApi.update(exam.id, { prep_hours: Number(hours.replace(",", ".")), date: toLocalISO(fromInputs(date, time)) }),
+    onSuccess: (x) => { toast.success(t("exam_updated", { n: x.sessions })); setEdit(false); refresh(); },
+    onError: (e) => toast.error(tErr(e)),
+  });
+  const openEdit = () => {
+    setHours(String(exam.prep_hours));
+    setDate(toDateInput(new Date(exam.date)));
+    setTime(toTimeInput(new Date(exam.date)));
+    setEdit(true);
+  };
+  const validHours = Number(hours.replace(",", ".")) > 0 && Number(hours.replace(",", ".")) <= 100;
   const reschedule = useMutation({
     mutationFn: () => examApi.reschedule(exam.id),
     onSuccess: () => { toast.success(t("exam_rescheduled")); refresh(); },
@@ -44,6 +60,30 @@ function ExamCard({ exam }: { exam: Exam }) {
           </p>
         </div>
       </div>
+      {edit ? (
+        <form className="grid grid-cols-2 gap-2" onSubmit={(e) => { e.preventDefault(); if (validHours) update.mutate(); }}>
+          <label className="col-span-2">
+            <span className="label">{t("exam_hours")}</span>
+            <div className="flex items-center gap-2">
+              <input className="input w-24" type="number" min={0.5} max={100} step={0.5} value={hours} autoFocus
+                onChange={(e) => setHours(e.target.value)} />
+              <span className="text-xs text-slate-500">{t("exam_hours_done", { n: fmtH(exam.done_hours) })}</span>
+            </div>
+          </label>
+          <label>
+            <span className="label">{t("exam_date")}</span>
+            <input className="input" type="date" value={date} min={toDateInput(new Date())} onChange={(e) => setDate(e.target.value)} required />
+          </label>
+          <label>
+            <span className="label">{t("exam_time")}</span>
+            <input className="input" type="time" value={time} onChange={(e) => setTime(e.target.value)} required />
+          </label>
+          <div className="col-span-2 flex justify-end gap-2">
+            <Button type="button" size="sm" variant="secondary" onClick={() => setEdit(false)}>{t("cancel")}</Button>
+            <Button type="submit" size="sm" loading={update.isPending} disabled={!validHours}>{t("save")}</Button>
+          </div>
+        </form>
+      ) : (<>
       <div>
         <div className="mb-1 flex justify-between text-xs text-slate-500">
           <span>{t("exam_progress", { done: fmtH(exam.done_hours), total: fmtH(exam.prep_hours) })}</span>
@@ -57,7 +97,11 @@ function ExamCard({ exam }: { exam: Exam }) {
       {exam.planned_hours + 0.25 < exam.prep_hours && (
         <p className="rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-800">{t("exam_short", { n: fmtH(exam.planned_hours) })}</p>
       )}
-      <div className="mt-auto flex gap-2">
+      </>)}
+      {!edit && <div className="mt-auto flex gap-2">
+        <Button size="sm" variant="secondary" onClick={openEdit}>
+          <Pencil className="h-3.5 w-3.5" /> {t("edit")}
+        </Button>
         <Button size="sm" variant="secondary" loading={reschedule.isPending} onClick={() => reschedule.mutate()}>
           <RefreshCw className="h-3.5 w-3.5" /> {t("exam_reschedule")}
         </Button>
@@ -65,7 +109,7 @@ function ExamCard({ exam }: { exam: Exam }) {
           loading={remove.isPending} onClick={() => (confirm ? remove.mutate() : setConfirm(true))} onBlur={() => setConfirm(false)}>
           <Trash2 className="h-3.5 w-3.5" /> {confirm && t("exam_confirm_delete")}
         </Button>
-      </div>
+      </div>}
     </Card>
   );
 }

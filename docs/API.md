@@ -195,3 +195,7 @@ Rappels automatiques (boucle de fond toutes les 10 min, `GP_REMINDERS=0` pour co
 | Méthode | Route | Corps | Réponse |
 |---|---|---|---|
 | POST | `/auth/delete-account` | `{password}` (inutile pour un compte Google) | 204 ; quitte ses groupes (tâches transmises, propriété transmise ; groupe supprimé si dernier membre), supprime ses messages, commentaires, sondages, votes et toutes ses données perso ; les fichiers partagés restent au groupe |
+
+## Avancement partiel et heures de révision
+- `PATCH /tasks/{id}` accepte `done_hours` (heures déjà faites, plafonnées à `est_hours`, au quart d'heure) : seules les heures restantes sont replanifiées ; une tâche « à faire » passe « en cours » ; activité `task_progress` (label `fait/estimé|titre`). `TaskRead.done_hours`, `ReportTask.hours_done`. La météo et le bilan comptent les heures déclarées.
+- `PATCH /exams/{id}` `{prep_hours?, date?, difficulty?}` : modifie l'examen et replanifie les séances futures (422 si date passée).

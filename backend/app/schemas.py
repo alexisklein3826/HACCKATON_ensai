@@ -243,12 +243,14 @@ class TaskRead(BaseModel):
     skill: Optional[str] = None
     members: list[int] = []  # co-équipiers en plus du responsable
     comments_count: int = 0
+    done_hours: float = 0.0
 
 
 class TaskUpdate(BaseModel):
     title: Optional[str] = Field(default=None, min_length=1, max_length=200)
     status: Optional[TaskStatus] = None
     assignee_id: Optional[int] = None
+    done_hours: Optional[float] = Field(default=None, ge=0, le=500)
 
 
 class ProjectRead(BaseModel):
@@ -605,6 +607,12 @@ class ExamIn(BaseModel):
     prep_hours: Optional[float] = Field(default=None, gt=0, le=100)
 
 
+class ExamPatch(BaseModel):
+    prep_hours: Optional[float] = Field(default=None, gt=0, le=100)
+    date: Optional[datetime] = None
+    difficulty: Optional[int] = Field(default=None, ge=1, le=3)
+
+
 class ExamOut(BaseModel):
     id: int
     subject: str
@@ -632,7 +640,8 @@ class ActivityOut(BaseModel):
 class ReportTask(BaseModel):
     title: str
     status: str
-    hours: float  # part de cette personne (tâche partagée = au prorata)
+    hours: float
+    hours_done: float = 0.0  # part de cette personne (tâche partagée = au prorata)
     shared: bool
 
 

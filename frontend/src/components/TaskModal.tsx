@@ -2,10 +2,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Send, Trash2, UserMinus, UserPlus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { collabApi, type Group, type Task } from "../api";
+import { api, collabApi, type Group, type Task } from "../api";
 import { useAuth } from "../auth";
 import { useI18n } from "../i18n";
-import { fmtDateTime } from "../lib/dates";
+import { fmtDateTime, fmtH } from "../lib/dates";
 import { Avatar, Button, Modal, MoreButton } from "./ui";
 
 /** Met en valeur les @mentions dans un commentaire */
@@ -41,6 +41,12 @@ export default function TaskModal({ task, group, projectId, onClose }: {
     onError: (e) => toast.error(tErr(e)),
   });
   const remove = useMutation({ mutationFn: collabApi.deleteComment, onSuccess: refresh, onError: (e) => toast.error(tErr(e)) });
+  const [doneH, setDoneH] = useState<number | null>(null);
+  const progress = useMutation({
+    mutationFn: (h: number) => api.projects.updateTask(task!.id, { done_hours: h }),
+    onSuccess: () => { toast.success(t("progress_saved")); setDoneH(null); refresh(); },
+    onError: (e) => toast.error(tErr(e)),
+  });
   const join = useMutation({
     mutationFn: (on: boolean) => (on ? collabApi.join(task!.id) : collabApi.leave(task!.id)),
     onSuccess: (_, on) => { toast.success(on ? t("joined_task") : t("left_task")); refresh(); },
@@ -78,6 +84,29 @@ export default function TaskModal({ task, group, projectId, onClose }: {
             </Button>
           </div>
         </div>
+
+        {/* Avancement : heures déjà faites (le reste est replanifié) */}
+        {task.status !== "done" && (() => {
+          const saved = task.done_hours ?? 0;
+          const cur = doneH ?? saved;
+          return (
+            <div>
+              <p className="label">{t("task_progress")}</p>
+              <div className="flex items-center gap-3">
+                <input type="range" min={0} max={task.est_hours} step={0.5} value={cur} aria-label={t("task_progress")}
+                  onChange={(e) => setDoneH(Number(e.target.value))} className="min-w-0 flex-1 accent-brand-600" />
+                <span className="shrink-0 text-sm font-semibold tabular-nums text-slate-800">
+                  {t("progress_of", { done: fmtH(cur), total: fmtH(task.est_hours) })}
+                </span>
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <span className="text-xs text-slate-500">{t("progress_hint", { n: fmtH(Math.max(0, task.est_hours - cur)) })}</span>
+                <Button size="sm" className="ml-auto" disabled={doneH === null || doneH === saved} loading={progress.isPending}
+                  onClick={() => progress.mutate(cur)}>{t("save")}</Button>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Commentaires */}
         <div>

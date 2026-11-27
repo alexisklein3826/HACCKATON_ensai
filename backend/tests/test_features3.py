@@ -80,3 +80,30 @@ def test_reminders_sent_once(client):
         n = s.exec(select(Notification).where(Notification.kind == "reminder_task")).all()
         run_reminders(s, now=task.due - timedelta(hours=1))
         assert len(s.exec(select(Notification).where(Notification.kind == "reminder_task")).all()) == len(n)
+
+
+def test_exam_hours_editable(client):
+    a = register(client, "alexis")
+    x = client.post("/api/exams", headers=a["h"], json={"subject": "Probas", "date": _exam_date(8).isoformat()}).json()
+    r = client.patch(f"/api/exams/{x['id']}", headers=a["h"], json={"prep_hours": 3})
+    assert r.status_code == 200, r.text
+    assert r.json()["prep_hours"] == 3 and abs(r.json()["planned_hours"] - 3) < 0.01
+    assert client.patch(f"/api/exams/{x['id']}", headers=a["h"], json={"date": "2000-01-01T09:00:00"}).status_code == 422
+
+
+def test_task_partial_progress(client):
+    a, b, c, g, p = _project(client)
+    tid = p["tasks"][0]["id"]  # « Rapport », 4 h, Alexis
+    planned = lambda: sum(  # noqa: E731
+        (datetime.fromisoformat(e["end"]) - datetime.fromisoformat(e["start"])).total_seconds() / 3600
+        for e in client.get("/api/events", headers=a["h"]).json() if e["task_id"] == tid)
+    assert abs(planned() - 4) < 0.01
+    t = client.patch(f"/api/tasks/{tid}", headers=a["h"], json={"done_hours": 1.5}).json()
+    assert t["done_hours"] == 1.5 and t["status"] == "doing"
+    assert abs(planned() - 2.5) < 0.01  # seules les heures restantes sont replanifiées
+    rep = client.get(f"/api/projects/{p['id']}/report", headers=a["h"]).json()
+    assert rep["done_hours"] == 1.5 and rep["members"][0]["tasks"][0]["hours_done"] == 1.5
+    health = client.get(f"/api/projects/{p['id']}/health", headers=a["h"]).json()
+    assert abs(health["progress"] - 1.5 / 4) < 0.01
+    assert client.get(f"/api/projects/{p['id']}/activity", headers=a["h"]).json()[0]["kind"] == "task_progress"
+    assert client.patch(f"/api/tasks/{tid}", headers=a["h"], json={"done_hours": 99}).json()["done_hours"] == 4  # plafonné

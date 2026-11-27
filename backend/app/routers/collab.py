@@ -300,8 +300,10 @@ def project_report(project_id: int, session: SessionDep, user: CurrentUser):
     members = group_members(session, p.group_id)
     tasks = session.exec(select(Task).where(Task.project_id == p.id).order_by(Task.order)).all()
     people = {t.id: task_people(session, t) for t in tasks}
+    from app.routers.projects import hours_done
+
     total = sum(t.est_hours for t in tasks)
-    done_total = sum(t.est_hours for t in tasks if t.status == "done")
+    done_total = sum(hours_done(t) for t in tasks)
     comments: dict[int, int] = {}
     if tasks:
         for c in session.exec(select(TaskComment).where(TaskComment.task_id.in_([t.id for t in tasks]))).all():
@@ -310,11 +312,12 @@ def project_report(project_id: int, session: SessionDep, user: CurrentUser):
     for m in members:
         mine = [t for t in tasks if m.id in people[t.id]]
         share = lambda t: t.est_hours / len(people[t.id])  # noqa: E731
-        done = sum(share(t) for t in mine if t.status == "done")
+        done = sum(hours_done(t) / len(people[t.id]) for t in mine)
         out_members.append(ReportMember(
             user=user_read(m), hours_planned=round(sum(share(t) for t in mine), 2), hours_done=round(done, 2),
             share_done=round(done / done_total, 3) if done_total else 0.0, comments=comments.get(m.id, 0),
-            tasks=[ReportTask(title=t.title, status=t.status, hours=round(share(t), 2), shared=len(people[t.id]) > 1)
+            tasks=[ReportTask(title=t.title, status=t.status, hours=round(share(t), 2), shared=len(people[t.id]) > 1,
+                              hours_done=round(hours_done(t) / len(people[t.id]), 2))
                    for t in mine]))
     polls = []
     for poll in session.exec(select(Poll).where(Poll.project_id == p.id, Poll.closed == True)).all():  # noqa: E712

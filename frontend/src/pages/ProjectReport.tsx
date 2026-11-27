@@ -90,7 +90,9 @@ export default function ProjectReport() {
                   <span className={clsx("h-2 w-2 shrink-0 rounded-full", STATUS[x.status].dot)} title={t(STATUS[x.status].label)} />
                   <span className={clsx("min-w-0 flex-1 truncate", x.status === "done" ? "text-slate-500 line-through" : "text-slate-700")}>{x.title}</span>
                   {x.shared && <span className="rounded bg-slate-100 px-1.5 text-[10px] font-semibold text-slate-500">{t("report_shared")}</span>}
-                  <span className="shrink-0 text-xs text-slate-400">{fmtH(x.hours)}</span>
+                  <span className="shrink-0 text-xs text-slate-400">
+                    {x.status !== "done" && x.hours_done > 0 ? `${fmtH(x.hours_done)} / ${fmtH(x.hours)}` : fmtH(x.hours)}
+                  </span>
                 </li>
               ))}
               {!m.tasks.length && <li className="text-sm text-slate-400">{t("report_no_tasks")}</li>}

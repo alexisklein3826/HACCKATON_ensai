@@ -7,7 +7,7 @@ from sqlmodel import Session, select
 
 from app.deps import CurrentUser, SessionDep
 from app.models import Event, Exam, User, UserProfile, not_declined
-from app.schemas import ExamIn, ExamOut
+from app.schemas import ExamIn, ExamOut, ExamPatch
 from app.services.planner import plan_revisions
 from app.services.prefs import awake, chrono_rank, preferred, prefs_of
 
@@ -91,6 +91,21 @@ def create_exam(data: ExamIn, session: SessionDep, user: CurrentUser):
     schedule_exam(session, exam)
     session.commit()
     session.refresh(exam)
+    return exam_out(session, exam)
+
+
+@router.patch("/{exam_id}", response_model=ExamOut)
+def update_exam(exam_id: int, data: ExamPatch, session: SessionDep, user: CurrentUser):
+    """Changer les heures de révision voulues (ou la date / la difficulté) : les séances futures sont replanifiées."""
+    exam = _own(session, exam_id, user)
+    changes = data.model_dump(exclude_unset=True, exclude_none=True)
+    if "date" in changes and changes["date"] <= datetime.now():
+        raise HTTPException(422, "La date de l'examen doit être dans le futur")
+    for k, v in changes.items():
+        setattr(exam, k, v)
+    session.add(exam)
+    schedule_exam(session, exam)
+    session.commit()
     return exam_out(session, exam)
 
 

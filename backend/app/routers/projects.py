@@ -45,6 +45,11 @@ def add_members(session: Session, task: Task, user_ids: list[int]) -> None:
     session.flush()
 
 
+def hours_done(t: Task) -> float:
+    """Heures faites : toute la tâche si terminée, sinon l'avancement déclaré."""
+    return t.est_hours if t.status == "done" else min(t.done_hours or 0.0, t.est_hours)
+
+
 def task_read(session: Session, t: Task) -> TaskRead:
     members = [tm.user_id for tm in session.exec(select(TaskMember).where(TaskMember.task_id == t.id)).all()
                if tm.user_id != t.assignee_id]
@@ -65,7 +70,10 @@ def schedule_task(session: Session, task: Task, project: Project) -> None:
     start = max(task.start, datetime.now().replace(second=0, microsecond=0))
     if task.due <= start:
         return
-    share = task.est_hours / len(people)  # tâche à plusieurs : les heures sont partagées
+    remaining = task.est_hours - min(task.done_hours or 0.0, task.est_hours)
+    if remaining <= 0:
+        return
+    share = remaining / len(people)  # tâche à plusieurs : les heures restantes sont partagées
     for uid in people:
         busy = [(e.start, e.end) for e in session.exec(
             select(Event).where(Event.owner_id == uid, Event.end > start, Event.start < task.due, not_declined()))]
@@ -174,7 +182,16 @@ def update_task(task_id: int, data: TaskUpdate, session: SessionDep, user: Curre
             raise HTTPException(422, "Assigné hors du groupe")
     if "status" in changes and changes["status"] != task.status:
         log_activity(session, project.id, user.id, "task_status", f"{changes['status']}|{task.title}", task.id)
-    reschedule = ("assignee_id" in changes and changes["assignee_id"] != task.assignee_id) or (
+    if "done_hours" in changes:
+        changes["done_hours"] = round(min(changes["done_hours"] or 0.0, task.est_hours) * 4) / 4  # au quart d'heure
+        if changes["done_hours"] == (task.done_hours or 0.0):
+            changes.pop("done_hours")
+        else:
+            log_activity(session, project.id, user.id, "task_progress",
+                         f"{changes['done_hours']:g}/{task.est_hours:g}|{task.title}", task.id)
+            if changes["done_hours"] > 0 and task.status == "todo" and "status" not in changes:
+                changes["status"] = "doing"  # on a commencé
+    reschedule = ("assignee_id" in changes and changes["assignee_id"] != task.assignee_id) or "done_hours" in changes or (
         "status" in changes and (changes["status"] == "done") != (task.status == "done"))
     for k, v in changes.items():
         setattr(task, k, v)
@@ -197,8 +214,10 @@ def project_health(project_id: int, session: SessionDep, user: CurrentUser):
     members = group_members(session, p.group_id)
     now = datetime.now()
     total = sum(t.est_hours for t in tasks) or 1.0
-    done_w = {"done": 1.0, "doing": 0.5, "todo": 0.0}
-    progress = sum(t.est_hours * done_w.get(t.status, 0) for t in tasks) / total
+    def progress_h(t: Task) -> float:  # heures déclarées ; « en cours » sans avancement déclaré = moitié
+        return hours_done(t) if t.status == "done" or t.done_hours else (t.est_hours * 0.5 if t.status == "doing" else 0.0)
+
+    progress = sum(progress_h(t) for t in tasks) / total
 
     def frac(t: Task) -> float:
         span = (t.due - t.start).total_seconds()
@@ -214,7 +233,7 @@ def project_health(project_id: int, session: SessionDep, user: CurrentUser):
         stats.append(MemberHealth(
             user_id=m.id, display_name=m.display_name, color=m.color,
             hours_assigned=sum(t.est_hours / len(task_people(session, t)) for t in mine),
-            hours_done=sum(t.est_hours / len(task_people(session, t)) for t in mine if t.status == "done"),
+            hours_done=sum(hours_done(t) / len(task_people(session, t)) for t in mine),
         ))
 
     alerts = []

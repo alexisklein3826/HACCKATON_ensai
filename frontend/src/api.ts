@@ -25,6 +25,7 @@ export type PlannedTask = {
 export type Task = PlannedTask & {
   id: number; project_id: number; status: TaskStatus; skill?: Skill | null;
   members?: number[]; comments_count?: number; // co-équipiers en plus du responsable, nb de commentaires
+  done_hours?: number; // avancement déclaré (heures faites)
 };
 export type Project = {
   id: number; group_id: number; title: string; deadline: string; type: ProjectType; created_at: string; tasks: Task[];
@@ -141,7 +142,7 @@ export const api = {
     get: (id: number) => request<Project>(`/projects/${id}`),
     remove: (id: number) => request<void>(`/projects/${id}`, { method: "DELETE" }),
     health: (id: number) => request<Health>(`/projects/${id}/health`),
-    updateTask: (id: number, t: { status?: TaskStatus; assignee_id?: number | null; title?: string }) =>
+    updateTask: (id: number, t: { status?: TaskStatus; assignee_id?: number | null; title?: string; done_hours?: number }) =>
       request<Task>(`/tasks/${id}`, { method: "PATCH", body: t }),
   },
 
@@ -312,17 +313,19 @@ export const examApi = {
   create: (e: { subject: string; title?: string; date: string; difficulty: number; prep_hours?: number | null }) =>
     request<Exam>("/exams", { body: e }),
   reschedule: (id: number) => request<Exam>(`/exams/${id}/reschedule`, { method: "POST" }),
+  update: (id: number, e: { prep_hours?: number; date?: string; difficulty?: number }) =>
+    request<Exam>(`/exams/${id}`, { method: "PATCH", body: e }),
   remove: (id: number) => request<void>(`/exams/${id}`, { method: "DELETE" }),
 };
 
 export type Activity = {
-  id: number; kind: "task_status" | "task_people" | "comment" | "poll_created" | "poll_closed" | "plan" | "project_created";
+  id: number; kind: "task_status" | "task_progress" | "task_people" | "comment" | "poll_created" | "poll_closed" | "plan" | "project_created";
   actor: User | null; label: string; task_id: number | null; created_at: string;
 };
 export type ProjectReportData = {
   title: string; type: string; created_at: string; deadline: string; progress: number; total_hours: number; done_hours: number;
   members: { user: User; hours_planned: number; hours_done: number; share_done: number; comments: number;
-    tasks: { title: string; status: TaskStatus; hours: number; shared: boolean }[] }[];
+    tasks: { title: string; status: TaskStatus; hours: number; hours_done: number; shared: boolean }[] }[];
   polls: { question: string; winner: string | null; votes: number }[];
   generated_at: string;
 };

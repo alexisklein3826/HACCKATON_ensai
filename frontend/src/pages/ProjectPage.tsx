@@ -41,6 +41,12 @@ function TaskCard({ task, group, onChange, onOpen, onPeople }: {
           <MessageCircle className="h-3.5 w-3.5" />{task.comments_count ? <span className="font-semibold">{task.comments_count}</span> : null}
         </button>
       </div>
+      {task.status !== "done" && !!task.done_hours && (
+        <button onClick={onOpen} className="mt-2 flex w-full items-center gap-2" title={t("task_progress")}>
+          <ProgressBar value={task.done_hours / task.est_hours} className="h-1.5" />
+          <span className="shrink-0 text-[11px] tabular-nums text-slate-500">{fmtH(task.done_hours)} / {fmtH(task.est_hours)}</span>
+        </button>
+      )}
       <div className="mt-3 flex items-center gap-2">
         <div className="flex-1" title={t("people_pick")}>
           <PeoplePicker members={group.members} value={people} onChange={onPeople} />
