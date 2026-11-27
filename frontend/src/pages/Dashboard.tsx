@@ -6,7 +6,6 @@ import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { api, personalApi, type CalEvent, type PersonalTask } from "../api";
 import { useAuth } from "../auth";
-import { SlotBadge } from "../components/SlotBadge";
 import { AvatarStack, Card, EmptyState, ProgressBar, Spinner } from "../components/ui";
 import { useI18n } from "../i18n";
 import { colorOf, labelOf } from "../lib/agenda";
@@ -26,16 +25,24 @@ function Stat({ icon, label, value, tone }: { icon: ReactNode; label: string; va
 }
 
 function EventRow({ e }: { e: CalEvent }) {
-  const { t } = useI18n();
   return (
     <div className="flex items-center gap-3 py-2.5">
       <span className="w-12 shrink-0 text-right text-sm font-semibold tabular-nums text-slate-700">{fmtTime(e.start)}</span>
-      <span className="h-9 w-1 shrink-0 rounded-full" style={{ backgroundColor: colorOf(e) }} />
+      <span className="h-8 w-1 shrink-0 rounded-full" style={{ backgroundColor: colorOf(e) }} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-slate-800">{labelOf(e)}</p>
-        <p className="truncate text-xs text-slate-500">{e.location ? `${e.location} · ` : ""}{t("until", { time: fmtTime(e.end) })}</p>
+        {e.location && <p className="truncate text-xs text-slate-500">{e.location}</p>}
       </div>
-      <SlotBadge e={e} />
+    </div>
+  );
+}
+
+/** En-tête de jour bien visible : « lundi 30/11/2026 » */
+function DayHeader({ date, first }: { date: string; first?: boolean }) {
+  return (
+    <div className={clsx("flex items-center gap-2", first ? "mt-1" : "mt-4")}>
+      <span className="rounded-lg bg-brand-50 px-2.5 py-1 text-sm font-semibold capitalize text-brand-700">{fmtDayLong(date)}</span>
+      <span className="h-px flex-1 bg-slate-200" />
     </div>
   );
 }
@@ -132,13 +139,16 @@ export default function Dashboard() {
         <Card className="p-5">
           <h2 className="mb-2 font-semibold text-slate-800">{t("upcoming_title")}</h2>
           {isLoading ? <Spinner /> : next.length ? (
-            <div className="divide-y divide-slate-100">
-              {next.map((e) => (
-                <div key={e.id}>
-                  <p className="pt-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">{fmtDayLong(e.start)}</p>
-                  <EventRow e={e} />
-                </div>
-              ))}
+            <div>
+              {next.map((e, i) => {
+                const newDay = i === 0 || !sameDay(new Date(e.start), new Date(next[i - 1].start));
+                return (
+                  <div key={e.id}>
+                    {newDay && <DayHeader date={e.start} first={i === 0} />}
+                    <EventRow e={e} />
+                  </div>
+                );
+              })}
             </div>
           ) : <p className="py-8 text-center text-sm text-slate-500">{t("upcoming_empty")}</p>}
         </Card>
