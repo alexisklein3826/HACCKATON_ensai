@@ -12,7 +12,7 @@
 ## Commandes
 - Backend (depuis `backend/`) : `.venv\Scripts\python.exe -m pytest -q` · `.venv\Scripts\python.exe seed.py` (reset + démo) · `.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000`
 - Frontend (depuis `frontend/`) : `npm install` · `npm run dev` (http://localhost:5173, proxy `/api` → 8000) · `npm run build`
-- Démo : comptes `lea` / `hugo` / `ines`, mot de passe `demo1234`, code groupe `ENSAI7`.
+- Démo (`seed.py`) : comptes `alexis` / `remi` / `marius`, mot de passe `demo1234`, EDT réels importés depuis `backend/seed_data/*.ics` ; aucun groupe ni projet.
 
 ## Deux comptes Claude en parallèle
 - Compte A = `backend/` (branche `feat/backend`), compte B = `frontend/` (branche `feat/frontend`). Ne pas toucher le dossier de l'autre.

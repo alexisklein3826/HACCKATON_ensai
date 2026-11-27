@@ -17,7 +17,7 @@ Les projets de groupe, c'est souvent : une personne qui fait tout, des deadlines
 .\start.ps1          # installe si besoin, lance l'API (8000) + le front (5173) et ouvre le navigateur
 .\start.ps1 -Seed    # idem en réinitialisant les données de démo
 ```
-Comptes de démo : `lea`, `hugo`, `ines` — mot de passe `demo1234` (boutons de connexion rapide sur la page de login). Code de groupe : `ENSAI7`.
+Comptes de démo : `alexis`, `remi`, `marius` — mot de passe `demo1234` (boutons de connexion rapide sur la page de login), avec leurs vrais emplois du temps ENSAI (`backend/seed_data/*.ics`). Aucun groupe ni projet : à créer pendant la démo.
 
 ### À la main
 ```bash

@@ -49,7 +49,7 @@ export default function Groups() {
         <Card className="p-5">
           <h3 className="mb-3 flex items-center gap-2 font-semibold text-slate-800"><Ticket className="h-4 w-4 text-brand-600" /> {t("join_with_code")}</h3>
           <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); join.mutate(); }}>
-            <input className="input font-mono uppercase tracking-widest" placeholder="ENSAI7" maxLength={6} value={code}
+            <input className="input font-mono uppercase tracking-widest" placeholder="AB12CD" maxLength={6} value={code}
               onChange={(e) => setCode(e.target.value.toUpperCase())} required />
             <Button type="submit" variant="secondary" loading={join.isPending}>{t("join")}</Button>
           </form>

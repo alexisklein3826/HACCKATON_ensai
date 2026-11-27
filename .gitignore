@@ -28,4 +28,4 @@ Thumbs.db
 # App
 backend/uploads/
 backend/*.db
-backend/seed_data/
+backend/seed_data/*.tmp

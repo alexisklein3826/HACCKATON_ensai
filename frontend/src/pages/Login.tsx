@@ -109,7 +109,7 @@ export default function Login() {
           <div className="mt-8 rounded-xl border border-dashed border-slate-300 p-4">
             <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">{t("demo_accounts")}</p>
             <div className="flex gap-2">
-              {[["lea", "Léa"], ["hugo", "Hugo"], ["ines", "Inès"]].map(([u, n]) => (
+              {[["alexis", "Alexis"], ["remi", "Rémi"], ["marius", "Marius"]].map(([u, n]) => (
                 <Button key={u} variant="secondary" size="sm" className="flex-1" onClick={() => demo(u)} disabled={busy}>{n}</Button>
               ))}
             </div>

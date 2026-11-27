@@ -16,3 +16,4 @@ Format : `- AAAA-MM-JJ HH:MM [pseudo] décision — raison`
 - 2026-11-27 [alexisklein3826] i18n FR/EN/ES (src/i18n.tsx, clés typées) ; dates affichées en jj/mm/aaaa ; tâches du rétroplanning générées dans la langue de l'utilisateur ; alertes météo renvoyées en {code, params}
 - 2026-11-27 [alexisklein3826] Page Paramètres (/parametres, roue à côté du compte) : apparence, langue, changement de mot de passe, déconnexion
 - 2026-11-27 [alexisklein3826] Cache Vite déplacé hors OneDrive (%LOCALAPPDATA%\vite-cache) — OneDrive verrouillait les fichiers (crash EPERM)
+- 2026-11-27 [alexisklein3826] Démo = comptes alexis/remi/marius avec vrais EDT Pamplemousse (backend/seed_data/*.ics, versionnés), sans groupe ni projet — démo en direct
