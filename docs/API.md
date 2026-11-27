@@ -9,7 +9,7 @@ Toute modification de ce contrat → 1 ligne dans `docs/DECISIONS.md`.
 ```ts
 User        { id, username, display_name, color }            // color = "#rrggbb"
 Event       { id, title, start, end, kind, location|null, group_id|null, task_id|null, subject|null, slot_type|null, color|null }
-            // slot_type: "cm"|"td"|"tp"|"perso"|"groupe"|"reunion"|"autre" (déduit à l import .ics) ; color = couleur de la matière
+            // slot_type: "cm"|"td"|"tp"|"perso"|"sport"|"groupe"|"reunion"|"autre" (déduit à l import .ics) ; color = couleur de la matière
             // kind: "cours" | "perso" | "reunion" | "tache"
 Group       { id, name, invite_code, created_by, members: User[] }
 Slot        { start, end }                                    // fenêtre libre >= durée demandée

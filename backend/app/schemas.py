@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field, model_validator
 
 EventKind = Literal["cours", "perso", "reunion", "tache"]
 ProjectType = Literal["rapport", "oral", "code", "mixte"]
-SlotType = Literal["cm", "td", "tp", "perso", "groupe", "reunion", "autre"]
+SlotType = Literal["cm", "td", "tp", "perso", "sport", "groupe", "reunion", "autre"]
 Color = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
 TaskStatus = Literal["todo", "doing", "done"]
 

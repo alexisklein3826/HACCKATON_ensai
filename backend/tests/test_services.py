@@ -75,5 +75,5 @@ def test_classify_pamplemousse_titles():
     assert classify("Compléments de probabilité - M 1ASTA08-M - X", "201") == ("Compléments de probabilité", "td")
     assert classify("Projet statistique 1ASTA15 - X", "120") == ("Projet statistique", "groupe")
     assert classify("Introduction à la statistique Inférentielle 1ASTA0", "Amphi") == ("Introduction à la statistique Inférentielle", "cm")
-    assert classify("Sport SPORT -", None) == ("Sport", "perso")
+    assert classify("Sport SPORT -", None) == ("Sport", "sport")
     assert classify("Vacances scolaires - Holidays  -", None)[1] == "autre"

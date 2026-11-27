@@ -32,7 +32,7 @@ INFO_COLOR = "#94a3b8"
 
 def classify(title: str, location: str | None) -> tuple[str, str]:
     """(matière, type) à partir du titre et de la salle d'un cours importé.
-    type : cm (amphi) | tp (salle info « * ») | td (autre salle) | groupe (projets) | perso (sport) | autre (infos)."""
+    type : cm (amphi) | tp (salle info « * ») | td (autre salle) | groupe (projets) | sport | autre (infos)."""
     t = " ".join(title.split())
     m = _CODE.search(t)
     if m:
@@ -48,7 +48,7 @@ def classify(title: str, location: str | None) -> tuple[str, str]:
     if _INFO.search(t):
         kind = "autre"
     elif subject.lower().startswith("sport"):
-        kind, subject = "perso", "Sport"
+        kind, subject = "sport", "Sport"
     elif code in _GROUP_CODES or subject.lower().startswith("projet"):
         kind = "groupe"
     elif "amphi" in loc:

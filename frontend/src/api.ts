@@ -6,7 +6,7 @@ export type CalEvent = {
   location: string | null; group_id: number | null; task_id: number | null;
   subject: string | null; slot_type: SlotType | null; color: string | null;
 };
-export type SlotType = "cm" | "td" | "tp" | "perso" | "groupe" | "reunion" | "autre";
+export type SlotType = "cm" | "td" | "tp" | "perso" | "sport" | "groupe" | "reunion" | "autre";
 export type Group = { id: number; name: string; invite_code: string; created_by: number; members: User[] };
 export type Slot = { start: string; end: string };
 export type ProjectType = "rapport" | "oral" | "code" | "mixte";

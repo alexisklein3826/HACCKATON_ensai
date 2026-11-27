@@ -13,7 +13,7 @@ router = APIRouter(prefix="/events", tags=["agenda"])
 
 MAX_ICS_BYTES = 5 * 1024 * 1024
 # type de créneau -> kind historique (utilisé par les créneaux communs, le tableau de bord…)
-SLOT_TO_KIND = {"cm": "cours", "td": "cours", "tp": "cours", "perso": "perso", "groupe": "tache",
+SLOT_TO_KIND = {"cm": "cours", "td": "cours", "tp": "cours", "perso": "perso", "sport": "perso", "groupe": "tache",
                 "reunion": "reunion", "autre": "perso"}
 KIND_TO_SLOT = {"cours": "td", "perso": "perso", "tache": "groupe", "reunion": "reunion"}
 
@@ -70,6 +70,11 @@ def import_ics_for_user(session: Session, user_id: int, data: bytes) -> ImportRe
 
 def backfill_events(session: Session) -> None:
     """Classe les événements créés avant l'ajout matière/type/couleur (bases existantes)."""
+    # Sport séparé des devoirs (ancien classement : perso)
+    for ev in session.exec(select(Event).where(Event.slot_type == "perso", Event.subject == "Sport")).all():
+        ev.slot_type = "sport"
+        session.add(ev)
+    session.commit()
     old = session.exec(select(Event).where(Event.slot_type.is_(None))).all()
     if not old:
         return
