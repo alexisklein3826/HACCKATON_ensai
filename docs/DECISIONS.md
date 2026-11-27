@@ -18,3 +18,4 @@ Format : `- AAAA-MM-JJ HH:MM [pseudo] décision — raison`
 - 2026-11-27 [alexisklein3826] Cache Vite déplacé hors OneDrive (%LOCALAPPDATA%\vite-cache) — OneDrive verrouillait les fichiers (crash EPERM)
 - 2026-11-27 [alexisklein3826] Démo = comptes alexis/remi/marius avec vrais EDT Pamplemousse (backend/seed_data/*.ics, versionnés), sans groupe ni projet — démo en direct
 - 2026-11-27 16:05 [remiprtz] « Météo du projet » (émojis) remplacée par « Suivi du planning » : pastille de statut + écart en points vs planning — jugé trop enfantin ; API inchangée (champ weather conservé)
+- 2026-11-27 [alexisklein3826] Seed : groupe « Projet Stat — 1A » (STAT1A) + projet « Statistique avec R : loyers étudiants à Rennes » (mixte, rendu J+12, météo ⛅ volontaire), 2 réunions sur vrais créneaux communs, 5 fichiers — montrer toutes les fonctionnalités
