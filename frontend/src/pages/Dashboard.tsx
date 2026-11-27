@@ -1,28 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { ArrowRight, BookOpen, Check, Clock, Hammer, ListChecks, Users } from "lucide-react";
-import type { ReactNode } from "react";
+import { ArrowRight, Check, ListChecks, Users } from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { api, personalApi, type CalEvent, type PersonalTask } from "../api";
 import { useAuth } from "../auth";
-import { AvatarStack, Card, EmptyState, ProgressBar, Spinner } from "../components/ui";
+import { AvatarStack, Card, EmptyState, Spinner } from "../components/ui";
 import { useI18n } from "../i18n";
 import { colorOf, labelOf } from "../lib/agenda";
 import { PERSO, PRIORITY } from "../lib/constants";
-import { addDays, fmtDate, fmtDayLong, fmtMinutes, fmtTime, sameDay, startOfDay, startOfWeek, toLocalISO } from "../lib/dates";
-
-function Stat({ icon, label, value, tone }: { icon: ReactNode; label: string; value: number | string; tone: string }) {
-  return (
-    <Card className="flex items-center gap-4 p-4">
-      <span className={`flex h-11 w-11 items-center justify-center rounded-xl ${tone}`}>{icon}</span>
-      <div>
-        <p className="text-2xl font-bold tabular-nums text-slate-900">{value}</p>
-        <p className="text-xs text-slate-500">{label}</p>
-      </div>
-    </Card>
-  );
-}
+import { addDays, fmtDate, fmtDayLong, fmtTime, sameDay, startOfDay, toLocalISO } from "../lib/dates";
 
 function EventRow({ e }: { e: CalEvent }) {
   return (
@@ -62,13 +49,8 @@ function PersoRow({ task, onDone }: { task: PersonalTask; onDone: () => void }) 
       </button>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-slate-800">{task.title}</p>
-        <p className="flex flex-wrap items-center gap-x-2 text-xs">
-          <span className="font-medium" style={{ color: PERSO.color }}>{task.subject}</span>
-          <span className={clsx(late ? "font-semibold text-rose-600" : sameDay(d, now) ? "font-semibold text-brand-700" : "text-slate-500")}>{due}</span>
-          <span className="flex items-center gap-1 text-slate-500"><Clock className="h-3 w-3" />{fmtMinutes(task.est_minutes)}</span>
-        </p>
+        <p className={clsx("text-xs", late ? "font-semibold text-rose-600" : sameDay(d, now) ? "font-semibold text-brand-700" : "text-slate-500")}>{due}</p>
       </div>
-      <span className={clsx("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1", PRIORITY[task.priority].cls)}>{t(PRIORITY[task.priority].label)}</span>
     </div>
   );
 }
@@ -96,18 +78,11 @@ export default function Dashboard() {
   const upcoming = (events ?? []).filter((e) => new Date(e.end) > now && e.slot_type !== "autre");
   const todayEvents = upcoming.filter((e) => sameDay(new Date(e.start), now));
   const next = upcoming.filter((e) => e.kind === "tache" || e.kind === "reunion").filter((e) => !sameDay(new Date(e.start), now)).slice(0, 6);
-  const count = (k: CalEvent["kind"]) => (events ?? []).filter((e) => e.kind === k).length;
-  const workHours = (events ?? []).filter((e) => e.kind === "tache")
-    .reduce((s, e) => s + (new Date(e.end).getTime() - new Date(e.start).getTime()) / 3_600_000, 0);
   const firstName = user?.display_name.split(" ")[0] ?? "";
 
   // Travail personnel : à faire triées par échéance (retards d'abord), priorité en départage
   const todo = personal.filter((x) => !x.done)
     .sort((a, b) => new Date(a.due).getTime() - new Date(b.due).getTime() || PRIORITY[a.priority].rank - PRIORITY[b.priority].rank);
-  const week = startOfWeek(now);
-  const doneWeek = personal.filter((x) => x.done && x.done_at && new Date(x.done_at) >= week).length;
-  const hoursLeft = Math.round((todo.reduce((s, x) => s + x.est_minutes, 0) / 60) * 10) / 10;
-  const weekTotal = doneWeek + todo.filter((x) => new Date(x.due) < addDays(week, 7)).length;
 
   return (
     <>
@@ -116,13 +91,6 @@ export default function Dashboard() {
           {t(now.getHours() < 18 ? "hello_day" : "hello_evening", { name: firstName })}
         </h1>
         <p className="mt-1 text-sm capitalize text-slate-500">{fmtDayLong(now)}</p>
-      </div>
-
-      <div className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat icon={<BookOpen className="h-5 w-5" />} label={t("stat_courses")} value={count("cours")} tone="bg-blue-50 text-blue-600" />
-        <Stat icon={<Hammer className="h-5 w-5" />} label={t("stat_work")} value={Math.round(workHours * 10) / 10} tone="bg-amber-50 text-amber-600" />
-        <Stat icon={<ListChecks className="h-5 w-5" />} label={t("stat_todo")} value={todo.length} tone="bg-emerald-50 text-emerald-600" />
-        <Stat icon={<Users className="h-5 w-5" />} label={t("stat_groups")} value={groups?.length ?? 0} tone="bg-brand-50 text-brand-600" />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -160,13 +128,8 @@ export default function Dashboard() {
           <h2 className="flex items-center gap-2 font-semibold text-slate-800">
             <ListChecks className="h-4 w-4" style={{ color: PERSO.color }} /> {t("personal_section")}
           </h2>
-          <div className="flex items-center gap-4 text-xs text-slate-500">
-            <span>{t("personal_week", { n: doneWeek })}</span>
-            <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{hoursLeft} {t("stat_hours_left")}</span>
-            <Link to="/travail" className="text-sm font-medium text-brand-600 hover:underline">{t("see_all")}</Link>
-          </div>
+          <Link to="/travail" className="text-sm font-medium text-brand-600 hover:underline">{t("see_all")}</Link>
         </div>
-        <ProgressBar value={weekTotal ? doneWeek / weekTotal : 0} color="bg-emerald-500" className="mb-2" />
         {loadingPerso ? <Spinner /> : todo.length ? (
           <div className="grid gap-x-8 lg:grid-cols-2">
             {todo.slice(0, 8).map((x) => (
