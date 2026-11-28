@@ -39,9 +39,19 @@ def _project(session: Session, project_id: int, user: User) -> Project:
     return p
 
 
+def can_see(c: Channel, user_id: int) -> bool:
+    """Salon ouvert à tout le groupe, ou sous-groupe dont on fait partie."""
+    return not c.member_ids or user_id in c.member_ids
+
+
+def channel_members(session: Session, c: Channel, p: Project) -> list[User]:
+    members = group_members(session, p.group_id)
+    return [m for m in members if can_see(c, m.id)]
+
+
 def _channel(session: Session, channel_id: int, user: User) -> tuple[Channel, Project]:
     c = session.get(Channel, channel_id)
-    if c is None:
+    if c is None or not can_see(c, user.id):
         raise HTTPException(404, "Salon introuvable")
     return c, _project(session, c.project_id, user)
 
@@ -84,6 +94,7 @@ def _channel_out(session: Session, c: Channel, user: User) -> ChannelOut:
     st = _read_state(session, user.id, c.id)
     last = session.exec(select(func.max(Message.created_at)).where(Message.channel_id == c.id, Message.deleted == False)).one()  # noqa: E712
     return ChannelOut(id=c.id, project_id=c.project_id, name=c.name, is_default=c.is_default, created_by=c.created_by,
+                      member_ids=c.member_ids or None,
                       unread=_unread(session, user.id, c.id, st.last_read_id), mentions=_mentions(session, user.id, c.id),
                       muted=st.muted, last_message_at=last)
 
@@ -152,7 +163,7 @@ def list_channels(project_id: int, session: SessionDep, user: CurrentUser):
     ensure_default(session, p)
     chans = session.exec(select(Channel).where(Channel.project_id == p.id)
                          .order_by(Channel.is_default.desc(), Channel.created_at)).all()
-    return [_channel_out(session, c, user) for c in chans]
+    return [_channel_out(session, c, user) for c in chans if can_see(c, user.id)]
 
 
 @router.post("/projects/{project_id}/channels", response_model=ChannelOut, status_code=201)
@@ -164,11 +175,19 @@ def create_channel(project_id: int, data: ChannelIn, session: SessionDep, user: 
         raise HTTPException(422, "Nom de salon vide")
     if session.exec(select(Channel).where(Channel.project_id == p.id, func.lower(Channel.name) == name.lower())).first():
         raise HTTPException(409, "Un salon porte déjà ce nom")
-    c = Channel(project_id=p.id, name=name, created_by=user.id)
+    group_ids = [m.id for m in group_members(session, p.group_id)]
+    member_ids = None
+    if data.member_ids:
+        if any(i not in group_ids for i in data.member_ids):
+            raise HTTPException(422, "Participant hors du groupe")
+        member_ids = [i for i in group_ids if i in set(data.member_ids) | {user.id}]
+        if len(member_ids) == len(group_ids):
+            member_ids = None  # tout le monde : salon ouvert
+    c = Channel(project_id=p.id, name=name, created_by=user.id, member_ids=member_ids)
     session.add(c)
     session.commit()
     session.refresh(c)
-    others = {m.id for m in group_members(session, p.group_id) if m.id != user.id}
+    others = {m.id for m in group_members(session, p.group_id) if m.id != user.id and can_see(c, m.id)}
     _notify(session, others, "channel", user, p, c, None, f"#{c.name}")
     session.commit()
     return _channel_out(session, c, user)
@@ -254,7 +273,7 @@ def post_message(channel_id: int, data: MessageIn, session: SessionDep, user: Cu
     session.commit()
     session.refresh(m)
     # notifications : mentions, puis réponse (si l'auteur d'origine n'est pas déjà mentionné)
-    members = group_members(session, p.group_id)
+    members = channel_members(session, c, p)  # sous-groupe : seuls ses membres peuvent être mentionnés
     mentioned = _mentioned_ids(body, members, user.id)
     _notify(session, mentioned, "mention", user, p, c, m, body)
     if reply and reply.author_id != user.id and reply.author_id not in mentioned and not reply.deleted:
@@ -360,6 +379,8 @@ def notifications(session: SessionDep, user: CurrentUser, limit: int = 30):
         for p in session.exec(select(Project).where(Project.group_id.in_(group_ids))).all():
             unread = mentions = 0
             for c in session.exec(select(Channel).where(Channel.project_id == p.id)).all():
+                if not can_see(c, user.id):
+                    continue
                 st = _read_state(session, user.id, c.id)
                 mentions += _mentions(session, user.id, c.id)
                 if not st.muted:

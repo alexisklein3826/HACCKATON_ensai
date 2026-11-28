@@ -34,10 +34,9 @@ function EventCard({ arg }: { arg: EventContentArg }) {
   if (!e) return null; // créneaux préférés (fond)
   const minutes = (new Date(e.end).getTime() - new Date(e.start).getTime()) / 60_000;
   const label = shortOf(e);
-  const tip = `${labelOf(e)} · ${fmtTime(e.start)}–${fmtTime(e.end)}${e.location ? ` · ${e.location}` : ""}`;
   if (arg.view.type === "dayGridMonth") {
     return (
-      <div className="flex w-full min-w-0 items-center gap-1 px-1 text-[11px]" title={tip}>
+      <div className="flex w-full min-w-0 items-center gap-1 px-1 text-[11px]">
         <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: colorOf(e) }} />
         <span className="shrink-0 tabular-nums opacity-70">{fmtTime(e.start)}</span>
         <span className="truncate font-medium">{label}</span>
@@ -46,14 +45,14 @@ function EventCard({ arg }: { arg: EventContentArg }) {
   }
   if (minutes < 45) {
     return (
-      <div className="flex h-full min-w-0 items-center gap-1 overflow-hidden px-1.5 text-[11px] leading-tight" title={tip}>
+      <div className="flex h-full min-w-0 items-center gap-1 overflow-hidden px-1.5 text-[11px] leading-tight">
         <span className="shrink-0 tabular-nums opacity-70">{fmtTime(e.start)}</span>
         <span className="truncate font-semibold">{label}</span>
       </div>
     );
   }
   return (
-    <div className="flex h-full min-w-0 flex-col overflow-hidden px-1.5 py-1 leading-tight" title={tip}>
+    <div className="flex h-full min-w-0 flex-col overflow-hidden px-1.5 py-1 leading-tight">
       <div className="flex min-w-0 items-center gap-1">
         <span className="truncate text-[10.5px] tabular-nums opacity-70">{fmtTime(e.start)}–{fmtTime(e.end)}</span>
         <SlotBadge e={e} className="ml-auto" />
@@ -80,6 +79,7 @@ export default function Agenda() {
   const [range, setRange] = useState<{ start: string; end: string } | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [selected, setSelected] = useState<CalEvent | null>(null);
+  const [hover, setHover] = useState<{ e: CalEvent; x: number; y: number } | null>(null); // carte au survol
   const [filter, setFilter] = useState("all");
   const calRef = useRef<FullCalendar>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -317,6 +317,11 @@ export default function Agenda() {
           selectMirror
           select={onSelect}
           eventClick={onClick}
+          eventMouseEnter={(info) => {
+            const ev = info.event.extendedProps.ev as CalEvent | undefined;
+            if (ev) setHover({ e: ev, x: info.jsEvent.clientX, y: info.jsEvent.clientY });
+          }}
+          eventMouseLeave={() => setHover(null)}
           eventContent={(arg) => <EventCard arg={arg} />}
           eventClassNames={(arg) => (arg.event.display === "background" ? []
             : arg.event.extendedProps.ev?.rsvp === "pending" ? ["cf-event", "cf-pending"] : ["cf-event"])}
@@ -344,6 +349,27 @@ export default function Agenda() {
         </div>
         </div>
       </Card>
+
+      {/* Survol : nom complet, horaires, salle */}
+      {hover && (
+        <div className="pointer-events-none fixed z-50 w-72 rounded-xl bg-surface p-3 text-sm shadow-xl ring-1 ring-slate-200"
+          style={{ left: Math.min(hover.x + 16, window.innerWidth - 300), top: Math.min(hover.y + 16, window.innerHeight - 170) }}>
+          <div className="flex items-start gap-2">
+            <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: colorOf(hover.e) }} />
+            <p className="min-w-0 flex-1 font-semibold leading-snug text-slate-900">{hover.e.title.split(" · ")[0]}</p>
+            <SlotBadge e={hover.e} />
+          </div>
+          {hover.e.title.includes(" · ") && <p className="mt-1 pl-4 text-xs text-slate-500">{hover.e.title.split(" · ").slice(1).join(" · ")}</p>}
+          {hover.e.subject && hover.e.subject !== hover.e.title.split(" · ")[0] && !hover.e.title.includes(" · ") && (
+            <p className="mt-1 pl-4 text-xs text-slate-500">{hover.e.subject}</p>
+          )}
+          <p className="mt-2 flex items-center gap-1.5 pl-4 text-xs capitalize text-slate-600">
+            <Clock className="h-3.5 w-3.5" /> {fmtDayLong(hover.e.start)} · {fmtTime(hover.e.start)}–{fmtTime(hover.e.end)}
+          </p>
+          {hover.e.location && <p className="mt-1 flex items-center gap-1.5 pl-4 text-xs text-slate-600"><MapPin className="h-3.5 w-3.5" /> {hover.e.location}</p>}
+          <p className="mt-2 pl-4 text-[11px] text-slate-400">{t("ev_more_info")}</p>
+        </div>
+      )}
 
       {/* Détail d'un créneau */}
       <Modal open={!!selected} onClose={() => setSelected(null)} title={selected ? labelOf(selected) : ""}

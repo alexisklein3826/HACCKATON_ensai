@@ -4,7 +4,9 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { api, surveyApi, type Group, type Slot } from "../../api";
 import { MODE_KEY } from "../../lib/survey";
-import { AvatarStack, Button, Card, EmptyState, Modal } from "../../components/ui";
+import clsx from "clsx";
+import { useAuth } from "../../auth";
+import { Avatar, AvatarStack, Button, Card, EmptyState, Modal } from "../../components/ui";
 import { useI18n } from "../../i18n";
 import {
   addDays, addMinutes, fmtDayLong, fmtDuration, fmtTime, fromInputs, minutesBetween, toDateInput, toLocalISO, toTimeInput,
@@ -23,6 +25,16 @@ export default function SlotsTab({ group }: { group: Group }) {
   const [dayEnd, setDayEnd] = useState(20);
   const [slots, setSlots] = useState<Slot[] | null>(null);
   const [meeting, setMeeting] = useState<{ slot: Slot; title: string; time: string } | null>(null);
+  const { user } = useAuth();
+  const [picked, setPicked] = useState<number[]>(() => group.members.map((m) => m.id)); // participants
+  const everyone = picked.length >= group.members.length;
+  const people = group.members.filter((m) => picked.includes(m.id));
+  const memberIds = everyone ? undefined : picked;
+  function toggle(id: number) {
+    if (id === user?.id) return; // l'organisateur participe toujours
+    setPicked(picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]);
+    setSlots(null);
+  }
 
   const search = useMutation({
     mutationFn: () => {
@@ -32,7 +44,7 @@ export default function SlotsTab({ group }: { group: Group }) {
       return api.groups.slots(group.id, {
         start: toLocalISO(start < now ? now : start),
         end: toLocalISO(fromInputs(to, "23:59")),
-        duration_minutes: duration, day_start_hour: dayStart, day_end_hour: dayEnd,
+        duration_minutes: duration, day_start_hour: dayStart, day_end_hour: dayEnd, member_ids: memberIds,
       });
     },
     onSuccess: setSlots,
@@ -41,7 +53,7 @@ export default function SlotsTab({ group }: { group: Group }) {
 
   const createMeeting = useMutation({
     mutationFn: (m: { title: string; start: Date }) =>
-      api.groups.createMeeting(group.id, { title: m.title, start: toLocalISO(m.start), end: toLocalISO(addMinutes(m.start, duration)) }),
+      api.groups.createMeeting(group.id, { title: m.title, start: toLocalISO(m.start), end: toLocalISO(addMinutes(m.start, duration)), member_ids: memberIds }),
     onSuccess: (events) => {
       toast.success(t("meeting_created", { n: events.length }));
       setMeeting(null);
@@ -72,7 +84,21 @@ export default function SlotsTab({ group }: { group: Group }) {
         {team && team.meeting_mode !== "indifferent" && (
           <p className="mt-2 rounded-lg bg-brand-50 px-2.5 py-1.5 text-xs font-medium text-brand-700">{t("slots_mode", { mode: t(MODE_KEY[team.meeting_mode]) })}</p>
         )}
-        <div className="mt-3"><AvatarStack users={group.members} /></div>
+        <div className="mt-3">
+          <p className="label">{t("participants")} <span className="font-normal text-slate-400">· {everyone ? t("whole_group") : `${people.length}/${group.members.length}`}</span></p>
+          <div className="flex flex-wrap gap-1.5">
+            {group.members.map((m) => {
+              const on = picked.includes(m.id);
+              return (
+                <button key={m.id} type="button" onClick={() => toggle(m.id)} aria-pressed={on} disabled={m.id === user?.id}
+                  className={clsx("flex items-center gap-1.5 rounded-full py-0.5 pl-0.5 pr-2.5 text-xs font-medium ring-1 ring-inset transition",
+                    on ? "bg-brand-50 text-brand-700 ring-brand-300" : "text-slate-400 ring-slate-200 opacity-60 hover:opacity-100")}>
+                  <Avatar user={m} size={6} /> {m.display_name.split(" ")[0]}
+                </button>
+              );
+            })}
+          </div>
+        </div>
         <form className="mt-4 space-y-3" onSubmit={(e) => { e.preventDefault(); search.mutate(); }}>
           <div className="grid grid-cols-2 gap-2">
             <div><label className="label">{t("from")}</label><input type="date" className="input" value={from} onChange={(e) => setFrom(e.target.value)} required /></div>
@@ -110,7 +136,7 @@ export default function SlotsTab({ group }: { group: Group }) {
           <EmptyState icon={<Clock className="h-10 w-10" />} title={t("no_slots_title")}>{t("no_slots_text")}</EmptyState>
         ) : (
           <div className="space-y-5">
-            <p className="text-sm text-slate-500">{t("slots_found", { n: slots.length, m: group.members.length })}</p>
+            <p className="text-sm text-slate-500">{t("slots_found", { n: slots.length, m: people.length })}</p>
             {byDay.map((day) => (
               <div key={day[0].start}>
                 <p className="mb-2 text-sm font-semibold capitalize text-slate-700">{fmtDayLong(day[0].start)}</p>
@@ -154,7 +180,7 @@ export default function SlotsTab({ group }: { group: Group }) {
               {!meetingValid && <p className="mt-1 text-xs text-rose-600">{t("meeting_must_fit")}</p>}
             </div>
             <div className="flex items-center gap-2 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
-              <AvatarStack users={group.members} /> {t("will_be_added")}
+              <AvatarStack users={people} /> {everyone ? t("will_be_added") : t("will_be_added_some", { n: people.length })}
             </div>
           </div>
         )}

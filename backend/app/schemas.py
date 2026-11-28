@@ -185,6 +185,7 @@ class SlotQuery(_Interval):
     duration_minutes: int = Field(default=60, ge=15, le=600)
     day_start_hour: int = Field(default=8, ge=0, le=23)
     day_end_hour: int = Field(default=22, ge=1, le=24)
+    member_ids: Optional[list[int]] = None  # None = tout le groupe
 
 
 class SlotOut(BaseModel):
@@ -198,6 +199,7 @@ class MeetingIn(_Interval):
     start: datetime
     end: datetime
     location: Optional[str] = None
+    member_ids: Optional[list[int]] = None  # participants (None = tout le groupe) ; l'organisateur est toujours inclus
 
 
 # --- Projets / rétroplanning -----------------------------------------------
@@ -467,6 +469,7 @@ class PendingSurvey(BaseModel):
 # ---------- Discussion & notifications ----------
 class ChannelIn(BaseModel):
     name: str = Field(min_length=1, max_length=40)
+    member_ids: Optional[list[int]] = None  # sous-groupe (None = tout le groupe) ; le créateur est toujours inclus
 
 
 class ChannelOut(BaseModel):
@@ -475,6 +478,7 @@ class ChannelOut(BaseModel):
     name: str
     is_default: bool
     created_by: Optional[int]
+    member_ids: Optional[list[int]] = None
     unread: int = 0
     mentions: int = 0
     muted: bool = False

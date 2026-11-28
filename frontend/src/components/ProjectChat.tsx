@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { BellOff, Bell, Hash, Pencil, Pin, PinOff, Plus, Reply, Send, Trash2, X } from "lucide-react";
+import { BellOff, Bell, Hash, Lock, Pencil, Pin, PinOff, Plus, Reply, Send, Trash2, X } from "lucide-react";
 import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -8,7 +8,7 @@ import { chatApi, type Channel, type ChatMessage, type User } from "../api";
 import { useAuth } from "../auth";
 import { useI18n } from "../i18n";
 import { fmtDayLong, fmtTime, sameDay } from "../lib/dates";
-import { Avatar, Button, Card } from "./ui";
+import { Avatar, AvatarStack, Button, Card } from "./ui";
 
 const POLL_MS = 3000;
 const GROUP_GAP_MS = 5 * 60_000; // messages consécutifs d'un même auteur regroupés
@@ -42,6 +42,7 @@ export default function ProjectChat({ projectId, members }: { projectId: number;
   const [active, setActive] = useState<number | null>(Number(params.get("salon")) || null);
   const [focusMsg, setFocusMsg] = useState<number | null>(Number(params.get("msg")) || null);
   const [newName, setNewName] = useState<string | null>(null);
+  const [newMembers, setNewMembers] = useState<number[]>([]); // vide = tout le groupe
   const [showPins, setShowPins] = useState(false);
   const [text, setText] = useState("");
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
@@ -123,8 +124,8 @@ export default function ProjectChat({ projectId, members }: { projectId: number;
     onError: (e) => toast.error(tErr(e)),
   });
   const createChannel = useMutation({
-    mutationFn: (name: string) => chatApi.createChannel(projectId, name),
-    onSuccess: (c) => { setNewName(null); setActive(c.id); refresh(); },
+    mutationFn: (name: string) => chatApi.createChannel(projectId, name, newMembers),
+    onSuccess: (c) => { setNewName(null); setNewMembers([]); setActive(c.id); refresh(); },
     onError: (e) => toast.error(tErr(e)),
   });
   const removeChannel = useMutation({
@@ -141,11 +142,11 @@ export default function ProjectChat({ projectId, members }: { projectId: number;
   const suggestions = useMemo(() => {
     if (!mention) return [];
     const q = mention.q.toLowerCase();
-    const list = members.filter((m) => m.id !== user?.id &&
+    const list = members.filter((m) => m.id !== user?.id && (!current?.member_ids || current.member_ids.includes(m.id)) &&
       (m.username.toLowerCase().startsWith(q) || slug(m.display_name).startsWith(q) || m.display_name.toLowerCase().startsWith(q)));
     return [...list.map((m) => ({ key: m.username, label: m.display_name, user: m as User | null })),
       ...("tous".startsWith(q) ? [{ key: "tous", label: t("chat_everyone"), user: null }] : [])].slice(0, 6);
-  }, [mention, members, user, t]);
+  }, [mention, members, user, t, current]);
 
   function onType(v: string) {
     setText(v);
@@ -190,7 +191,7 @@ export default function ProjectChat({ projectId, members }: { projectId: number;
         compact ? "shrink-0" : "w-full",
         c.id === cid ? "bg-brand-50 font-semibold text-brand-700" : "text-slate-600 hover:bg-slate-100",
         c.unread > 0 && c.id !== cid && !c.muted && "font-semibold text-slate-900")}>
-      <Hash className="h-3.5 w-3.5 shrink-0 opacity-60" />
+      {c.member_ids ? <Lock className="h-3.5 w-3.5 shrink-0 opacity-60" /> : <Hash className="h-3.5 w-3.5 shrink-0 opacity-60" />}
       <span className="truncate">{c.is_default ? t("chat_general") : c.name}</span>
       {c.muted && <BellOff className="h-3 w-3 shrink-0 opacity-50" />}
       <span className="ml-auto flex shrink-0 gap-1 pl-1">
@@ -215,9 +216,30 @@ export default function ProjectChat({ projectId, members }: { projectId: number;
                 <Plus className="h-3.5 w-3.5" /> {t("chat_new_channel")}
               </button>
             ) : (
-              <form className="flex shrink-0 gap-1 p-1" onSubmit={(e) => { e.preventDefault(); if (newName.trim()) createChannel.mutate(newName.trim()); }}>
+              <form className="flex w-56 shrink-0 flex-col gap-1.5 rounded-lg bg-slate-50 p-2 md:w-full"
+                onSubmit={(e) => { e.preventDefault(); if (newName.trim()) createChannel.mutate(newName.trim()); }}>
                 <input autoFocus className="input !py-1 text-sm" placeholder={t("chat_channel_ph")} maxLength={40}
                   value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setNewName(null)} />
+                <p className="text-[11px] font-semibold text-slate-500">
+                  {newMembers.length ? t("chat_private_with", { n: newMembers.length + 1 }) : t("chat_whole_group")}
+                </p>
+                <div className="flex flex-wrap gap-1">
+                  {members.filter((m) => m.id !== user?.id).map((m) => {
+                    const on = newMembers.includes(m.id);
+                    return (
+                      <button key={m.id} type="button" aria-pressed={on}
+                        onClick={() => setNewMembers(on ? newMembers.filter((x) => x !== m.id) : [...newMembers, m.id])}
+                        className={clsx("flex items-center gap-1 rounded-full py-0.5 pl-0.5 pr-2 text-[11px] font-medium ring-1 ring-inset",
+                          on ? "bg-brand-50 text-brand-700 ring-brand-300" : "text-slate-500 ring-slate-200")}>
+                        <Avatar user={m} size={6} /> {m.display_name.split(" ")[0]}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="flex gap-1">
+                  <Button type="submit" size="sm" className="flex-1" loading={createChannel.isPending} disabled={!newName.trim()}>{t("create")}</Button>
+                  <Button type="button" size="sm" variant="ghost" onClick={() => { setNewName(null); setNewMembers([]); }}><X className="h-3.5 w-3.5" /></Button>
+                </div>
               </form>
             )}
           </div>
@@ -226,8 +248,13 @@ export default function ProjectChat({ projectId, members }: { projectId: number;
         {/* Fil */}
         <section className="flex h-[70vh] min-h-[420px] flex-col md:h-[560px]">
           <header className="flex items-center gap-2 border-b border-slate-200 px-4 py-2.5">
-            <Hash className="h-4 w-4 text-slate-400" />
+            {current?.member_ids ? <Lock className="h-4 w-4 text-slate-400" /> : <Hash className="h-4 w-4 text-slate-400" />}
             <p className="min-w-0 flex-1 truncate font-semibold text-slate-900">{current ? (current.is_default ? t("chat_general") : current.name) : "…"}</p>
+            {current?.member_ids && (
+              <span className="hidden items-center gap-1.5 text-xs text-slate-500 sm:flex" title={t("chat_private_hint")}>
+                <AvatarStack users={members.filter((m) => current.member_ids!.includes(m.id))} max={4} /> {t("chat_private")}
+              </span>
+            )}
             {current && (
               <>
                 <button onClick={() => setShowPins(!showPins)} title={t("chat_pins")}

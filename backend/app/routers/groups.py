@@ -165,13 +165,23 @@ def _remove_member(session: Session, group: Group, user) -> None:
         schedule_task(session, t, p)
 
 
+def participants(session: Session, group_id: int, user, wanted: list[int] | None) -> list[int]:
+    """Membres concernés : tout le groupe, ou la sélection (toujours avec soi), refusée si quelqu'un n'en fait pas partie."""
+    members = [m.id for m in group_members(session, group_id)]
+    if not wanted:
+        return members
+    if any(w not in members for w in wanted):
+        raise HTTPException(422, "Participant hors du groupe")
+    return [m for m in members if m in set(wanted) | {user.id}]
+
+
 @router.post("/{group_id}/slots", response_model=list[SlotOut])
 def common_slots(group_id: int, q: SlotQuery, session: SessionDep, user: CurrentUser):
     """Créneaux où TOUS les membres sont libres (d'après leurs agendas)."""
     require_member(session, group_id, user)
     if q.day_end_hour <= q.day_start_hour:
         raise HTTPException(422, "day_end_hour doit être après day_start_hour")
-    member_ids = [m.id for m in group_members(session, group_id)]
+    member_ids = participants(session, group_id, user, q.member_ids)
     busy = [
         (e.start, e.end)
         for e in session.exec(
@@ -211,14 +221,15 @@ def create_meeting(group_id: int, data: MeetingIn, session: SessionDep, user: Cu
     """Ajoute la réunion d'un coup dans l'agenda de tous les membres du groupe."""
     group = require_member(session, group_id, user)
     meeting_uid = f"meeting-{uuid.uuid4()}"
+    ids = participants(session, group_id, user, data.member_ids)
     events = [
-        Event(owner_id=m.id, title=data.title, start=data.start, end=data.end, kind="reunion", slot_type="reunion",
+        Event(owner_id=mid, title=data.title, start=data.start, end=data.end, kind="reunion", slot_type="reunion",
               location=data.location, group_id=group.id, uid=meeting_uid,
-              rsvp="accepted" if m.id == user.id else "pending")
-        for m in group_members(session, group_id)
+              rsvp="accepted" if mid == user.id else "pending")
+        for mid in ids
     ]
     session.add_all(events)
-    invited = {m.id for m in group_members(session, group_id) if m.id != user.id}
+    invited = {mid for mid in ids if mid != user.id}
     when = f"{data.start:%d/%m/%Y} · {data.start:%H:%M}–{data.end:%H:%M}"
     for uid in invited:
         session.add(Notification(user_id=uid, kind="meeting", actor_id=user.id, excerpt=f"{data.title} — {when}"))

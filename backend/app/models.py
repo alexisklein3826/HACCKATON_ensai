@@ -171,6 +171,7 @@ class Channel(SQLModel, table=True):
     is_default: bool = False
     created_by: Optional[int] = Field(default=None, foreign_key="users.id")
     created_at: datetime = Field(default_factory=_clock.now)
+    member_ids: Optional[list] = Field(default=None, sa_column=Column(JSON))  # None = tout le groupe ; sinon sous-groupe
 
 
 class Message(SQLModel, table=True):

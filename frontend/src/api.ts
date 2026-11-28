@@ -131,9 +131,9 @@ export const api = {
     join: (invite_code: string) => request<Group>("/groups/join", { body: { invite_code } }),
     leave: (id: number) => request<void>(`/groups/${id}/leave`, { method: "DELETE" }),
     removeMember: (id: number, userId: number) => request<void>(`/groups/${id}/members/${userId}`, { method: "DELETE" }),
-    slots: (id: number, q: { start: string; end: string; duration_minutes: number; day_start_hour: number; day_end_hour: number }) =>
+    slots: (id: number, q: { start: string; end: string; duration_minutes: number; day_start_hour: number; day_end_hour: number; member_ids?: number[] }) =>
       request<Slot[]>(`/groups/${id}/slots`, { body: q }),
-    createMeeting: (id: number, m: { title: string; start: string; end: string; location?: string }) =>
+    createMeeting: (id: number, m: { title: string; start: string; end: string; location?: string; member_ids?: number[] }) =>
       request<CalEvent[]>(`/groups/${id}/meetings`, { body: m }),
   },
 
@@ -246,6 +246,7 @@ export const surveyApi = {
 // ---------- Discussion de projet & notifications ----------
 export type Channel = {
   id: number; project_id: number; name: string; is_default: boolean; created_by: number | null;
+  member_ids?: number[] | null; // sous-groupe (null = tout le groupe)
   unread: number; mentions: number; muted: boolean; last_message_at: string | null;
 };
 export type ChatMessage = {
@@ -268,7 +269,8 @@ export type NotificationsSummary = {
 
 export const chatApi = {
   channels: (projectId: number) => request<Channel[]>(`/projects/${projectId}/channels`),
-  createChannel: (projectId: number, name: string) => request<Channel>(`/projects/${projectId}/channels`, { body: { name } }),
+  createChannel: (projectId: number, name: string, memberIds?: number[]) =>
+    request<Channel>(`/projects/${projectId}/channels`, { body: { name, member_ids: memberIds?.length ? memberIds : null } }),
   deleteChannel: (id: number) => request<void>(`/channels/${id}`, { method: "DELETE" }),
   mute: (id: number, muted: boolean) => request<Channel>(`/channels/${id}/mute`, { body: { muted } }),
   messages: (channelId: number, afterId = 0) => request<ChatMessage[]>(`/channels/${channelId}/messages${qs({ after_id: String(afterId) })}`),

@@ -219,3 +219,7 @@ Rappels automatiques (boucle de fond toutes les 10 min, `GP_REMINDERS=0` pour co
 | PATCH / DELETE | `/routines/{id}` | idem | reposées / retirées (événements futurs) |
 | GET / PATCH | `/me/life` | `{lunch_time, dinner_time, class_break (min), heavy_day (h, 0 = non)}` | repas et récupération, respectés par tous les planificateurs (`services/life.busy_with_life`, `meals` dans `place_sessions`) |
 | GET | `/me/week?start=` | — | bilan lundi→dimanche : par jour `{classes, work, activities, free, sleep, late}`, totaux, `alerts` (`late`, `overloaded`, `no_rest`, `short_sleep`) |
+
+## Sous-groupes
+- `POST /groups/{id}/slots` et `POST /groups/{id}/meetings` acceptent `member_ids` (participants ; vide = tout le groupe, l'organisateur est toujours inclus ; 422 si quelqu'un n'est pas du groupe).
+- `POST /projects/{id}/channels` accepte `member_ids` : salon privé (sous-groupe). Invisible et inaccessible (404) pour les autres ; mentions et notifications limitées à ses membres. `ChannelOut.member_ids` (null = tout le groupe).
