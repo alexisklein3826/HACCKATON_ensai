@@ -8,12 +8,13 @@ import FullCalendar from "@fullcalendar/react";
 import timeGridPlugin from "@fullcalendar/timegrid";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { CalendarPlus, ChevronLeft, ChevronRight, Clock, MapPin, Pencil, Trash2, Upload } from "lucide-react";
+import { CalendarPlus, ChevronLeft, ChevronRight, Clock, MapPin, Pencil, Smartphone, Trash2, Upload } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { api, surveyApi, type CalEvent, type SlotType } from "../api";
 import { MeetingRsvp } from "../components/MeetingRsvp";
+import PhoneCalendarDialog from "../components/PhoneCalendarDialog";
 import { SlotBadge } from "../components/SlotBadge";
 import { Button, Card, ErrorState, Modal, PageHeader } from "../components/ui";
 import { useI18n, type Lang } from "../i18n";
@@ -81,6 +82,7 @@ export default function Agenda() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [selected, setSelected] = useState<CalEvent | null>(null);
   const [filter, setFilter] = useState("all");
+  const [phone, setPhone] = useState(false);
   const calRef = useRef<FullCalendar>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [title, setTitle] = useState("");
@@ -231,6 +233,7 @@ export default function Agenda() {
           <Button variant="secondary" onClick={() => fileRef.current?.click()} loading={importIcs.isPending}>
             <Upload className="h-4 w-4" /> {t("import_ics")}
           </Button>
+          <Button variant="secondary" onClick={() => setPhone(true)}><Smartphone className="h-4 w-4" /> {t("phonecal_btn")}</Button>
           <Button onClick={newEvent}><CalendarPlus className="h-4 w-4" /> {t("new_event")}</Button>
         </>}
       />
@@ -344,6 +347,8 @@ export default function Agenda() {
         </div>
         </div>
       </Card>
+
+      <PhoneCalendarDialog open={phone} onClose={() => setPhone(false)} />
 
       {/* Détail d'un créneau */}
       <Modal open={!!selected} onClose={() => setSelected(null)} title={selected ? labelOf(selected) : ""}

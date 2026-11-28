@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
-import { CheckCircle2, Clock, Gauge, MessageCircle, Printer, Vote } from "lucide-react";
+import { CheckCircle2, Flame, Clock, Gauge, MessageCircle, Printer, Vote } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { reportApi } from "../api";
+import { BadgeChip } from "../components/ChallengesStrip";
 import { Avatar, Button, Card, ErrorState, PageHeader, ProgressBar, Spinner } from "../components/ui";
 import { useI18n } from "../i18n";
 import { STATUS } from "../lib/constants";
@@ -27,6 +28,7 @@ export default function ProjectReport() {
   const { t } = useI18n();
   const projectId = Number(useParams().projectId);
   const { data: r, isLoading, error, refetch } = useQuery({ queryKey: ["project", projectId, "report"], queryFn: () => reportApi.report(projectId) });
+  const { data: ch } = useQuery({ queryKey: ["project", projectId, "challenges"], queryFn: () => reportApi.challenges(projectId) });
   if (isLoading) return <Spinner />;
   if (error || !r) return <ErrorState error={error} onRetry={refetch} />;
 
@@ -43,6 +45,12 @@ export default function ProjectReport() {
         actions={<Button className="print:hidden" onClick={() => window.print()}><Printer className="h-4 w-4" /> {t("report_print")}</Button>}
       />
 
+      {!!ch?.streak && (
+        <p className="mb-4 flex items-center gap-1.5 text-sm font-semibold text-slate-700">
+          <Flame className="h-4 w-4 text-orange-500" /> {t("challenge_streak", { n: ch.streak })}
+          {ch.best_streak > ch.streak && <span className="font-normal text-slate-500">· {t("challenge_best", { n: ch.best_streak })}</span>}
+        </p>
+      )}
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
         <Stat icon={<Gauge className="h-5 w-5" />} value={`${pct(r.progress)} %`} label={t("report_progress")} />
         <Stat icon={<Clock className="h-5 w-5" />} value={`${fmtH(r.done_hours)} / ${fmtH(r.total_hours)}`} label={t("report_hours")} />
@@ -82,6 +90,11 @@ export default function ProjectReport() {
               <span>{t("report_share", { n: pct(m.share_done) })}</span>
               <span className="inline-flex items-center gap-1"><MessageCircle className="h-3 w-3" /> {t("report_comments", { n: m.comments })}</span>
             </p>
+            {!!ch?.badges.some((b) => b.user.id === m.user.id) && (
+              <p className="mt-2 flex flex-wrap gap-1.5">
+                {ch.badges.filter((b) => b.user.id === m.user.id).map((b) => <BadgeChip key={b.code} b={b} withName={false} />)}
+              </p>
+            )}
             <ul className="mt-3 space-y-1 border-t border-slate-100 pt-3">
               {m.tasks.map((x, i) => (
                 <li key={i} className="flex items-center gap-2 text-sm">

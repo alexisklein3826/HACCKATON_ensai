@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { AlarmClock, AtSign, BarChart3, Bell, CalendarPlus, CheckCheck, Hash, MessageCircle, MessageSquare, Pin, Reply, UserPlus } from "lucide-react";
+import { AlarmClock, AtSign, BarChart3, Bell, LifeBuoy, CalendarPlus, CheckCheck, Hash, MessageCircle, MessageSquare, Pin, Reply, UserPlus } from "lucide-react";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -26,6 +26,7 @@ const KIND: Record<NotificationKind, { icon: typeof Bell; label: Key }> = {
   reminder_project: { icon: AlarmClock, label: "notif_reminder_project" },
   reminder_meeting: { icon: AlarmClock, label: "notif_reminder_meeting" },
   reminder_exam: { icon: AlarmClock, label: "notif_reminder_exam" },
+  setback: { icon: LifeBuoy, label: "notif_setback" },
 };
 
 export const chatLink = (groupId: number | null, projectId: number | null) =>

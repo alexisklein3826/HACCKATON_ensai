@@ -199,3 +199,12 @@ Rappels automatiques (boucle de fond toutes les 10 min, `GP_REMINDERS=0` pour co
 ## Avancement partiel et heures de révision
 - `PATCH /tasks/{id}` accepte `done_hours` (heures déjà faites, plafonnées à `est_hours`, au quart d'heure) : seules les heures restantes sont replanifiées ; une tâche « à faire » passe « en cours » ; activité `task_progress` (label `fait/estimé|titre`). `TaskRead.done_hours`, `ReportTask.hours_done`. La météo et le bilan comptent les heures déclarées.
 - `PATCH /exams/{id}` `{prep_hours?, date?, difficulty?}` : modifie l'examen et replanifie les séances futures (422 si date passée).
+
+## Coup dur, agenda sur le téléphone, défis
+| Méthode | Route | Corps | Réponse |
+|---|---|---|---|
+| POST | `/projects/{id}/setback/preview` | `{start, end}` (dates d'absence, pour soi) | `{lost_hours, unplaced_hours, feasible, actions[{task_id, title, kind: help\|transfer, to, hours}], members[{user, before, after}]}` |
+| POST | `/projects/{id}/setback/apply` | idem | même plan appliqué : jours ajoutés à `unavailable`, aides/transferts, tout le monde replanifié, activité `setback` + `task_people backup\|…`, notification `setback` (push/mail) |
+| GET | `/me/calendar-link` · POST `/me/calendar-link/reset` | — | `{token}` |
+| GET | `/calendar/{token}.ics` | — | **sans connexion** : abonnement iCalendar (sessions de groupe, réunions acceptées, révisions, partiels ; pas les cours), 404 si jeton inconnu |
+| GET | `/projects/{id}/challenges` | — | `{streak, best_streak, badges[{code: reliable\|backup\|engine, user}]}` (calculé, rien de stocké) |

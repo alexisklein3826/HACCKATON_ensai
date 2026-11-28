@@ -1,12 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { AlertTriangle, ChevronLeft, ChevronRight, Clock, FileBarChart, MessageCircle, MessagesSquare, Trash2 } from "lucide-react";
+import { AlertTriangle, ChevronLeft, LifeBuoy, ChevronRight, Clock, FileBarChart, MessageCircle, MessagesSquare, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
 import { api, collabApi, type Alert, type Group, type Task, type TaskStatus } from "../api";
 import ActivityFeed from "../components/ActivityFeed";
+import ChallengesStrip from "../components/ChallengesStrip";
+import SetbackModal from "../components/SetbackModal";
 import PollsPanel from "../components/PollsPanel";
 import ProjectSurveyPanel from "../components/ProjectSurveyPanel";
 import PeoplePicker from "../components/PeoplePicker";
@@ -70,6 +72,7 @@ export default function ProjectPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [setback, setSetback] = useState(false);
   const [moreAlerts, setMoreAlerts] = useState(false);
   const [moreDone, setMoreDone] = useState(false);
   const [params, setParams] = useSearchParams();
@@ -135,6 +138,11 @@ export default function ProjectPage() {
         title={project.title}
         subtitle={`${ty.emoji} ${t("project_sub", { type: t(ty.label), date: fmtDate(project.deadline), left })}`}
         actions={<>
+          {project.status !== "draft" && group.members.some((m) => m.id === user?.id) && (
+            <Button variant="secondary" onClick={() => setSetback(true)} title={t("setback_hint")}>
+              <LifeBuoy className="h-4 w-4" /> {t("setback_btn")}
+            </Button>
+          )}
           {project.status !== "draft" && (
             <Button variant="secondary" onClick={() => navigate(`/projets/${project.id}/bilan`)}><FileBarChart className="h-4 w-4" /> {t("report_btn")}</Button>
           )}
@@ -190,6 +198,8 @@ export default function ProjectPage() {
         </div>
       )}
 
+      {project.status !== "draft" && <ChallengesStrip projectId={project.id} />}
+
       <div className={clsx("grid gap-4 md:grid-cols-3", project.status === "draft" && "hidden")}>
         {ORDER.map((status) => {
           const col = project.tasks.filter((x) => x.status === status);
@@ -220,6 +230,8 @@ export default function ProjectPage() {
         className="mt-8 flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 p-4 text-sm font-semibold text-brand-600 hover:bg-slate-100">
         <MessagesSquare className="h-4 w-4" /> {t("chat_open_project")}
       </Link>
+
+      <SetbackModal projectId={project.id} open={setback} onClose={() => setSetback(false)} />
 
       <TaskModal task={project.tasks.find((x) => x.id === openTaskId) ?? null} group={group} projectId={project.id}
         onClose={() => openTask(null)} />

@@ -1,8 +1,8 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException
-from sqlmodel import Session, select
+from sqlmodel import Session, or_, select
 
 from app.deps import CurrentUser, SessionDep, group_members, is_owner, require_member
 from app.models import (Event, Poll, PollOption, PollVote, Project, ProjectAnswer, Task, TaskComment, TaskMember, User,
@@ -57,6 +57,29 @@ def task_read(session: Session, t: Task) -> TaskRead:
     return TaskRead(**t.model_dump(), members=members, comments_count=n)
 
 
+def place_for(session: Session, task: Task, project: Project, uid: int, hours: float, start: datetime,
+              extra_blocked: set[date] = frozenset()) -> list[tuple[datetime, datetime]]:
+    """Sessions qu'on PEUT poser pour `uid` sur cette tâche (sans rien écrire) : agenda occupé (hors sessions de
+    la tâche elle-même), sommeil, créneaux préférés, chronotype, absences (+ `extra_blocked`), plafond hebdo."""
+    busy = [(e.start, e.end) for e in session.exec(
+        select(Event).where(Event.owner_id == uid, Event.end > start, Event.start < task.due, not_declined(),
+                            or_(Event.task_id.is_(None), Event.task_id != task.id)))]
+    prefs = prefs_of(session.get(UserProfile, uid))
+    answer = session.get(ProjectAnswer, (project.id, uid))
+    week_hours: dict = {}
+    for ev in session.exec(select(Event).join(Task, Event.task_id == Task.id).where(
+            Task.project_id == project.id, Event.owner_id == uid, Event.task_id != task.id)):
+        wk = ev.start.isocalendar()[:2]
+        week_hours[wk] = week_hours.get(wk, 0.0) + (ev.end - ev.start).total_seconds() / 3600
+    return place_sessions(
+        hours, start, task.due, busy,
+        allowed=(lambda d, p=prefs: [awake(p, d)]) if prefs.has_profile else None,
+        preferred=(lambda d, p=prefs: preferred(p, d)) if prefs.has_profile else None,
+        blocked=blocked_days(answer) | set(extra_blocked), weekly_cap=answer.max_hours_week if answer else None,
+        week_hours=week_hours, rank=lambda dt, p=prefs: chrono_rank(p, dt),
+    )
+
+
 def schedule_task(session: Session, task: Task, project: Project) -> None:
     """(Re)pose les sessions de travail d'une tâche dans l'agenda de son assigné."""
     for ev in session.exec(select(Event).where(Event.task_id == task.id)):
@@ -75,24 +98,7 @@ def schedule_task(session: Session, task: Task, project: Project) -> None:
         return
     share = remaining / len(people)  # tâche à plusieurs : les heures restantes sont partagées
     for uid in people:
-        busy = [(e.start, e.end) for e in session.exec(
-            select(Event).where(Event.owner_id == uid, Event.end > start, Event.start < task.due, not_declined()))]
-        # Préférences de chacun : sommeil, créneaux préférés, chronotype, absences, plafond hebdo
-        prefs = prefs_of(session.get(UserProfile, uid))
-        answer = session.get(ProjectAnswer, (project.id, uid))
-        week_hours: dict = {}
-        for ev in session.exec(select(Event).join(Task, Event.task_id == Task.id).where(
-                Task.project_id == project.id, Event.owner_id == uid, Event.task_id != task.id)):
-            wk = ev.start.isocalendar()[:2]
-            week_hours[wk] = week_hours.get(wk, 0.0) + (ev.end - ev.start).total_seconds() / 3600
-        sessions = place_sessions(
-            share, start, task.due, busy,
-            allowed=(lambda d, p=prefs: [awake(p, d)]) if prefs.has_profile else None,
-            preferred=(lambda d, p=prefs: preferred(p, d)) if prefs.has_profile else None,
-            blocked=blocked_days(answer), weekly_cap=answer.max_hours_week if answer else None,
-            week_hours=week_hours, rank=lambda dt, p=prefs: chrono_rank(p, dt),
-        )
-        for s, e in sessions:
+        for s, e in place_for(session, task, project, uid, share, start):
             session.add(Event(owner_id=uid, title=f"{task.title} · {project.title}", start=s, end=e,
                               kind="tache", slot_type="groupe", subject=project.title, group_id=project.group_id, task_id=task.id))
 

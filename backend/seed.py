@@ -384,6 +384,7 @@ def seed_collab(s: Session, p: Project, eco: Project, tasks: list[Task], users: 
             (ago(days=5), by_id.get(slides.assignee_id, a), p, "task_people", f"set|{slides.title}", slides.id),
             (ago(days=4), m, p, "poll_created", closed.question, None),
             (ago(days=3), m, p, "poll_closed", closed.question, None),
+            (ago(days=2), a, p, "task_people", f"join|{doing.title}", doing.id),
             (ago(hours=20), r, p, "comment", doing.title, doing.id),
             (ago(hours=18), m, p, "comment", doing.title, doing.id),
             (ago(hours=6), r, p, "poll_created", poll.question, None),

@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.db import init_db
 from app.services.reminders import reminders_loop
-from app.routers import auth, chat, collab, events, exams, files, groups, personal, profiles, projects, push
+from app.routers import auth, calendar, chat, collab, events, exams, files, groups, personal, profiles, projects, push, setback
 
 
 @asynccontextmanager
@@ -32,7 +32,7 @@ app.add_middleware(
 )
 
 for r in (auth.router, events.router, groups.router, projects.router, files.router, personal.router, profiles.router,
-          chat.router, push.router, collab.router, exams.router):
+          chat.router, push.router, collab.router, exams.router, calendar.router, setback.router):
     app.include_router(r, prefix="/api")
 
 

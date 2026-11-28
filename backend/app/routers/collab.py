@@ -9,7 +9,9 @@ from app.routers.chat import _excerpt, _mentioned_ids
 from app.routers.projects import schedule_task, task_people, task_read
 from app.services.activity import log_activity
 from app.services.notify import dispatch
-from app.schemas import ActivityOut, CommentIn, CommentOut, PeopleIn, ReportOut, ReportMember, ReportPoll, ReportTask, PollIn, PollOptionOut, PollOut, TaskRead, VoteIn
+from datetime import date
+
+from app.schemas import ActivityOut, BadgeOut, ChallengesOut, CommentIn, CommentOut, PeopleIn, ReportOut, ReportMember, ReportPoll, ReportTask, PollIn, PollOptionOut, PollOut, TaskRead, VoteIn
 
 router = APIRouter(tags=["collaboration"])
 
@@ -329,3 +331,57 @@ def project_report(project_id: int, session: SessionDep, user: CurrentUser):
     return ReportOut(title=p.title, type=p.type, created_at=p.created_at, deadline=p.deadline,
                      progress=round(done_total / total, 3) if total else 0.0, total_hours=total, done_hours=done_total,
                      members=out_members, polls=polls, generated_at=datetime.now())
+
+
+@router.get("/projects/{project_id}/challenges", response_model=ChallengesOut)
+def project_challenges(project_id: int, session: SessionDep, user: CurrentUser):
+    """Série de jours « dans les temps » et badges (Fiable, Renfort, Moteur), rien n'est stocké."""
+    from datetime import datetime, time
+
+    from app.models import Activity
+    from app.routers.projects import hours_done
+
+    p = _project(session, project_id, user)
+    members = {m.id: m for m in group_members(session, p.group_id)}
+    tasks = session.exec(select(Task).where(Task.project_id == p.id)).all()
+    acts = session.exec(select(Activity).where(Activity.project_id == p.id).order_by(Activity.created_at, Activity.id)).all()
+    done_at: dict[int, datetime] = {}
+    for a in acts:
+        if a.kind == "task_status" and a.task_id:
+            if a.label.startswith("done|"):
+                done_at[a.task_id] = a.created_at
+            else:
+                done_at.pop(a.task_id, None)  # rouverte
+    for t in tasks:
+        if t.status == "done":
+            done_at.setdefault(t.id, t.due)  # terminée sans trace : supposée à temps
+        else:
+            done_at.pop(t.id, None)
+    now = datetime.now()
+
+    # Série : jours consécutifs (jusqu'à aujourd'hui) sans aucune tâche en retard
+    streak = best = run = 0
+    if p.status != "draft":
+        d = p.created_at.date()
+        while d <= now.date():
+            start, end = datetime.combine(d, time(0)), min(datetime.combine(d, time.max), now)
+            late = any(t.due < end and (t.id not in done_at or done_at[t.id] > max(t.due, start)) for t in tasks)
+            run = 0 if late else run + 1
+            best = max(best, run)
+            d = date.fromordinal(d.toordinal() + 1)
+        streak = run
+
+    people = {t.id: task_people(session, t) for t in tasks}
+    badges = []
+    for uid, m in members.items():
+        mine_done = [t for t in tasks if uid in people[t.id] and t.status == "done"]
+        mine_late = [t for t in tasks if uid in people[t.id] and t.status != "done" and t.due < now]
+        if mine_done and not mine_late and all(done_at[t.id] <= t.due for t in mine_done):
+            badges.append(BadgeOut(code="reliable", user=user_read(m)))
+    backups = {a.actor_id for a in acts if a.kind == "task_people" and a.label.startswith(("join|", "backup|"))}
+    badges += [BadgeOut(code="backup", user=user_read(members[uid])) for uid in sorted(backups) if uid in members]
+    done_by = {uid: sum(hours_done(t) / len(people[t.id]) for t in tasks if uid in people[t.id]) for uid in members}
+    top = max(done_by, key=lambda u: done_by[u], default=None)
+    if top is not None and done_by[top] >= 1:
+        badges.append(BadgeOut(code="engine", user=user_read(members[top])))
+    return ChallengesOut(streak=streak, best_streak=best, badges=badges)

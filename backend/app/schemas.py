@@ -671,3 +671,47 @@ class ReportOut(BaseModel):
     members: list[ReportMember]
     polls: list[ReportPoll]
     generated_at: datetime
+
+
+# --- Coup dur ----------------------------------------------------------------------------------
+class SetbackIn(BaseModel):
+    start: date
+    end: date
+
+
+class SetbackAction(BaseModel):
+    task_id: int
+    title: str
+    kind: Literal["help", "transfer"]
+    to: UserRead
+    hours: float
+
+
+class SetbackMember(BaseModel):
+    user: UserRead
+    before: float
+    after: float
+
+
+class SetbackOut(BaseModel):
+    lost_hours: float
+    unplaced_hours: float
+    feasible: bool
+    actions: list[SetbackAction]
+    members: list[SetbackMember]
+
+
+# --- Agenda sur le téléphone & défis -----------------------------------------------------------------
+class CalendarLink(BaseModel):
+    token: str
+
+
+class BadgeOut(BaseModel):
+    code: Literal["reliable", "backup", "engine"]
+    user: UserRead
+
+
+class ChallengesOut(BaseModel):
+    streak: int
+    best_streak: int
+    badges: list[BadgeOut]

@@ -13,7 +13,9 @@ function phrase(a: Activity): { key: Key; x: string; h?: string } {
   const x = rest.join("|");
   switch (a.kind) {
     case "task_status": return { key: head === "done" ? "act_done" : head === "doing" ? "act_doing" : "act_todo", x };
-    case "task_people": return { key: head === "join" ? "act_join" : head === "leave" ? "act_leave" : "act_set", x };
+    case "task_people":
+      return { key: head === "join" ? "act_join" : head === "leave" ? "act_leave" : head === "backup" ? "act_backup" : "act_set", x };
+    case "setback": return { key: "act_setback", x: head, h: x };
     case "task_progress": {
       const [done, est] = head.split("/").map(Number);
       return { key: "act_progress", x, h: `${fmtH(done)} / ${fmtH(est)}` };

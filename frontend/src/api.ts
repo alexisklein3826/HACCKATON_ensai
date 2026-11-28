@@ -249,7 +249,7 @@ export type ChatMessage = {
   reply_to: { id: number; author: string; excerpt: string } | null; mentions_me: boolean;
 };
 export type NotificationKind = "mention" | "reply" | "pin" | "channel" | "meeting" | "task_mention" | "task_comment" | "task_join" | "task_added" | "poll"
-  | "reminder_task" | "reminder_project" | "reminder_meeting" | "reminder_exam";
+  | "reminder_task" | "reminder_project" | "reminder_meeting" | "reminder_exam" | "setback";
 export type AppNotification = {
   id: number; kind: NotificationKind; actor: User | null; project_id: number | null; project_title: string | null; group_id: number | null;
   channel_id: number | null; channel_name: string | null; message_id: number | null; excerpt: string;
@@ -319,7 +319,7 @@ export const examApi = {
 };
 
 export type Activity = {
-  id: number; kind: "task_status" | "task_progress" | "task_people" | "comment" | "poll_created" | "poll_closed" | "plan" | "project_created";
+  id: number; kind: "task_status" | "task_progress" | "task_people" | "setback" | "comment" | "poll_created" | "poll_closed" | "plan" | "project_created";
   actor: User | null; label: string; task_id: number | null; created_at: string;
 };
 export type ProjectReportData = {
@@ -332,4 +332,24 @@ export type ProjectReportData = {
 export const reportApi = {
   activity: (projectId: number, limit = 30) => request<Activity[]>(`/projects/${projectId}/activity${qs({ limit: String(limit) })}`),
   report: (projectId: number) => request<ProjectReportData>(`/projects/${projectId}/report`),
+  challenges: (projectId: number) => request<Challenges>(`/projects/${projectId}/challenges`),
 };
+
+// --- Coup dur, agenda sur le téléphone, défis d'équipe ----------------------------------------
+export type SetbackResult = {
+  lost_hours: number; unplaced_hours: number; feasible: boolean;
+  actions: { task_id: number; title: string; kind: "help" | "transfer"; to: User; hours: number }[];
+  members: { user: User; before: number; after: number }[];
+};
+export const setbackApi = {
+  preview: (projectId: number, b: { start: string; end: string }) =>
+    request<SetbackResult>(`/projects/${projectId}/setback/preview`, { body: b }),
+  apply: (projectId: number, b: { start: string; end: string }) =>
+    request<SetbackResult>(`/projects/${projectId}/setback/apply`, { body: b }),
+};
+export const calendarApi = {
+  link: () => request<{ token: string }>("/me/calendar-link"),
+  reset: () => request<{ token: string }>("/me/calendar-link/reset", { method: "POST" }),
+};
+export type Badge = { code: "reliable" | "backup" | "engine"; user: User };
+export type Challenges = { streak: number; best_streak: number; badges: Badge[] };
