@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Coffee, HeartPulse, Moon } from "lucide-react";
+import { AlertTriangle, HeartPulse, Moon } from "lucide-react";
 import { Link } from "react-router-dom";
 import { lifeApi, type WeekSummary } from "../api";
 import { useI18n, type Key } from "../i18n";
@@ -28,13 +28,12 @@ export default function WeekBalance() {
     { label: "week_classes", value: fmtH(w.classes), color: COLORS.classes },
     { label: "week_work", value: fmtH(w.work), color: COLORS.work },
     { label: "week_activities", value: fmtH(w.activities), color: COLORS.activities },
-    { label: "week_free", value: fmtH(w.free), icon: Coffee },
     { label: "week_sleep", value: fmtH(w.sleep_avg), icon: Moon },
   ];
   return (
     <Card accent className="mt-6 p-5">
       <h2 className="mb-4 flex items-center gap-2 font-semibold text-slate-800"><HeartPulse className="h-4 w-4 text-brand-500" /> {t("week_title")}</h2>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {stats.map((s) => (
           <div key={s.label} className="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-slate-200/70">
             <p className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
