@@ -722,3 +722,46 @@ class ChallengesOut(BaseModel):
     streak: int
     best_streak: int
     badges: list[BadgeOut]
+
+
+# --- Rythme de vie -------------------------------------------------------------------------------
+HHMM = r"^([01]\d|2[0-3]):[0-5]\d$"
+
+
+class RoutineIn(BaseModel):
+    title: str = Field(min_length=1, max_length=80)
+    kind: Literal["sport", "job", "asso", "trajet", "autre"] = "autre"
+    days: list[int] = Field(min_length=1, max_length=7)
+    start: str = Field(pattern=HHMM)
+    end: str = Field(pattern=HHMM)
+
+
+class RoutineOut(RoutineIn):
+    id: int
+
+
+class LifeSettings(BaseModel):
+    lunch_time: str = Field(default="12:15", pattern=HHMM)
+    dinner_time: str = Field(default="19:30", pattern=HHMM)
+    class_break: int = Field(default=0, ge=0, le=120)
+    heavy_day: float = Field(default=0, ge=0, le=12)
+
+
+class WeekDay(BaseModel):
+    date: date
+    classes: float
+    work: float
+    activities: float
+    free: float
+    sleep: float
+    late: int
+
+
+class WeekOut(BaseModel):
+    days: list[WeekDay]
+    classes: float
+    work: float
+    activities: float
+    free: float
+    sleep_avg: float
+    alerts: list[AlertOut]

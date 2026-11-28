@@ -311,6 +311,7 @@ def place_sessions(
     weekly_cap: Optional[float] = None,
     week_hours: Optional[dict] = None,
     rank: Optional[Callable[[datetime], float]] = None,
+    meals=None,
 ) -> list[Interval]:
     """Découpe est_hours en sessions de travail dans les créneaux libres de [start, due].
     Ordre des essais : créneaux préférés (1 session/jour puis complément), puis toutes les heures
@@ -345,7 +346,7 @@ def place_sessions(
             if remaining <= timedelta(0):
                 break
             windows = [(max(s, start), min(e, due)) for day in days for s, e in src(day) if min(e, due) > max(s, start)]
-            free = free_in_windows(busy + sessions, windows, min_chunk)
+            free = free_in_windows(busy + sessions, windows, min_chunk, meals=meals)
             free.sort(key=lambda w: (w[0].date(), rank(w[0]) if rank else 0, w[0]))
             used_days = {s.date() for s, _ in sessions} if one_per_day else set()
             for ws, we in free:

@@ -47,14 +47,16 @@ def schedule_exam(session: Session, exam: Exam) -> None:
     remaining = exam.prep_hours - _hours([e for e in events if e.start < now])
     if remaining <= 0 or exam.date <= now:
         return
-    busy = [(e.start, e.end) for e in session.exec(
-        select(Event).where(Event.owner_id == exam.owner_id, Event.end > now, Event.start < exam.date, not_declined()))]
-    prefs = prefs_of(session.get(UserProfile, exam.owner_id))
+    from app.services.life import busy_with_life, meals_of
+
+    busy = busy_with_life(session, exam.owner_id, now, exam.date)
+    profile = session.get(UserProfile, exam.owner_id)
+    prefs = prefs_of(profile)
     for s, e in plan_revisions(
         remaining, now, exam.date, busy,
         allowed=(lambda d: [awake(prefs, d)]) if prefs.has_profile else None,
         preferred=(lambda d: preferred(prefs, d)) if prefs.has_profile else None,
-        rank=lambda dt: chrono_rank(prefs, dt),
+        rank=lambda dt: chrono_rank(prefs, dt), meals=meals_of(profile),
     ):
         session.add(Event(owner_id=exam.owner_id, title=f"Révisions · {exam.subject}", start=s, end=e, kind="perso",
                           slot_type="revision", subject=exam.subject, uid=_uid(exam)))

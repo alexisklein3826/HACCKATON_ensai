@@ -60,13 +60,14 @@ WEEK = [
     (4, "14:00", "17:00", "Méthodes d'analyse factorielle", "td", "103", "B"),
 ]
 # Activités perso récurrentes : (identifiant, jour, début, fin, titre, type)
-PERSO_WEEK = [
-    ("alexis", 0, "17:30", "19:00", "Sport", "sport"),
-    ("remi", 0, "17:30", "19:00", "Sport", "sport"),
-    ("remi", 2, "18:00", "20:00", "Foot avec l'asso", "sport"),
-    ("alexis", 3, "18:30", "21:30", "Job étudiant — bibliothèque", "perso"),
-    ("marius", 1, "18:00", "19:00", "Cours de guitare", "perso"),
-    ("marius", 5, "10:00", "13:00", "Job — marché des Lices", "perso"),
+# Activités récurrentes (modèle Routine) : (identifiant, titre, type, jours, début, fin)
+ROUTINES = [
+    ("alexis", "Sport", "sport", [0], "17:30", "19:00"),
+    ("remi", "Sport", "sport", [0], "17:30", "19:00"),
+    ("remi", "Foot avec l'asso", "sport", [2], "18:00", "20:00"),
+    ("alexis", "Job étudiant — bibliothèque", "job", [3], "18:30", "21:30"),
+    ("marius", "Cours de guitare", "autre", [1], "18:00", "19:00"),
+    ("marius", "Job — marché des Lices", "job", [5], "10:00", "13:00"),
 ]
 
 # --- Fichiers partagés -------------------------------------------------------------------------------
@@ -109,7 +110,8 @@ PROFILES = {
     "alexis": dict(skills={"code": 4, "stats": 4, "redaction": 3, "oral": 3, "biblio": 2, "forme": 3, "orga": 3},
                    likes=["stats", "code"], avoids=["biblio"], availability=WEEKDAYS(["aprem", "soir"], ["aprem"]),
                    wake_week="07:30", sleep_week="00:00", wake_weekend="10:00", sleep_weekend="01:00",
-                   chronotype="soir", meeting_mode="presentiel", meeting_freq="1/sem", contact="Messenger"),
+                   chronotype="soir", meeting_mode="presentiel", meeting_freq="1/sem", contact="Messenger",
+                   lunch_time="12:30", dinner_time="20:00", class_break=15, heavy_day=6),
     "remi": dict(skills={"code": 5, "stats": 3, "redaction": 2, "oral": 3, "biblio": 3, "forme": 4, "orga": 2},
                  likes=["code", "forme"], avoids=["redaction"], availability=WEEKDAYS(["matin", "aprem"], []),
                  wake_week="07:00", sleep_week="23:00", wake_weekend="09:00", sleep_weekend="00:00",
@@ -205,14 +207,6 @@ def seed_timetable(s: Session, users: dict[str, User], now: datetime, exams) -> 
                 s.add(Event(owner_id=u.id, title=subject, start=st, end=en, kind=SLOT_TO_KIND[slot], slot_type=slot,
                             subject=subject, location=room, uid=f"edt-{login}-{st:%Y%m%d%H%M}-{i}"))
                 n += 1
-            for who, day, a, b, title, slot in PERSO_WEEK:
-                d = week + timedelta(days=day)
-                if who != login or (title == "Sport" and _holiday(d)):
-                    continue
-                sport = title == "Sport"
-                s.add(Event(owner_id=u.id, title=title, start=datetime.combine(d, _hm(a)), end=datetime.combine(d, _hm(b)),
-                            kind=SLOT_TO_KIND[slot], slot_type=slot, subject="Sport" if sport else None,
-                            location="Gymnase" if sport else None))
         for subject, xs, xe in exams:
             s.add(Event(owner_id=u.id, title=f"Partiel — {subject}", start=xs, end=xe, kind=SLOT_TO_KIND["autre"],
                         slot_type="autre", subject=subject, location="Amphi"))
@@ -466,6 +460,16 @@ def main() -> None:
             s.add(UserProfile(user_id=u.id, **PROFILES[login]))
         s.commit()
         courses = seed_timetable(s, users, now, exams)
+        # activités récurrentes : posées depuis 3 semaines (historique de l'agenda) jusqu'à +16 semaines
+        from app.models import Routine
+        from app.routers.life import materialize
+        since = (now - timedelta(days=now.weekday() + 21)).date()
+        for login, title, kind, days, a, b in ROUTINES:
+            r = Routine(owner_id=users[login].id, title=title, kind=kind, days=days, start=a, end=b)
+            s.add(r)
+            s.flush()
+            materialize(s, r, since)
+        s.commit()
 
         g = Group(name="Équipe projets 1A", invite_code="STAT1A", created_by=users["alexis"].id, created_at=now - timedelta(days=7))
         s.add(g)

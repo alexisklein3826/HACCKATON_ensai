@@ -61,10 +61,11 @@ def place_for(session: Session, task: Task, project: Project, uid: int, hours: f
               extra_blocked: set[date] = frozenset()) -> list[tuple[datetime, datetime]]:
     """Sessions qu'on PEUT poser pour `uid` sur cette tâche (sans rien écrire) : agenda occupé (hors sessions de
     la tâche elle-même), sommeil, créneaux préférés, chronotype, absences (+ `extra_blocked`), plafond hebdo."""
-    busy = [(e.start, e.end) for e in session.exec(
-        select(Event).where(Event.owner_id == uid, Event.end > start, Event.start < task.due, not_declined(),
-                            or_(Event.task_id.is_(None), Event.task_id != task.id)))]
-    prefs = prefs_of(session.get(UserProfile, uid))
+    from app.services.life import busy_with_life, meals_of
+
+    busy = busy_with_life(session, uid, start, task.due, exclude_task_id=task.id)
+    profile = session.get(UserProfile, uid)
+    prefs = prefs_of(profile)
     answer = session.get(ProjectAnswer, (project.id, uid))
     week_hours: dict = {}
     for ev in session.exec(select(Event).join(Task, Event.task_id == Task.id).where(
@@ -76,7 +77,7 @@ def place_for(session: Session, task: Task, project: Project, uid: int, hours: f
         allowed=(lambda d, p=prefs: [awake(p, d)]) if prefs.has_profile else None,
         preferred=(lambda d, p=prefs: preferred(p, d)) if prefs.has_profile else None,
         blocked=blocked_days(answer) | set(extra_blocked), weekly_cap=answer.max_hours_week if answer else None,
-        week_hours=week_hours, rank=lambda dt, p=prefs: chrono_rank(p, dt),
+        week_hours=week_hours, rank=lambda dt, p=prefs: chrono_rank(p, dt), meals=meals_of(profile),
     )
 
 

@@ -8,6 +8,7 @@ from app.models import Event, PersonalTask, UserProfile, not_declined
 from app.schemas import EventRead, PersonalScheduleIn, PersonalTaskIn, PersonalTaskRead, PersonalTaskUpdate, SlotOut
 from app.services.planner import place_sessions
 from app.services.prefs import awake, chrono_rank, preferred, prefs_of
+from app.services.life import busy_with_life, meals_of
 from app.services.slots import free_in_windows
 
 router = APIRouter(prefix="/personal-tasks", tags=["travail personnel"])
@@ -110,7 +111,8 @@ def suggest_slots(task_id: int, session: SessionDep, user: CurrentUser, minutes:
     end = min(_horizon(t, start), start + timedelta(days=14))
     if end <= start:
         return []
-    prefs = prefs_of(session.get(UserProfile, user.id))
+    profile = session.get(UserProfile, user.id)
+    prefs = prefs_of(profile)
     windows = []
     d = start.date()
     while d <= end.date():
@@ -120,7 +122,8 @@ def suggest_slots(task_id: int, session: SessionDep, user: CurrentUser, minutes:
         if b > a:
             windows.append((a, b))
         d += timedelta(days=1)
-    free = free_in_windows(_busy(session, user.id, start, end), windows, timedelta(minutes=minutes))
+    free = free_in_windows(busy_with_life(session, user.id, start, end), windows, timedelta(minutes=minutes),
+                           meals=meals_of(profile))
     liked = []
     if prefs.has_profile:
         for w in windows:
@@ -159,9 +162,10 @@ def schedule_task(task_id: int, session: SessionDep, user: CurrentUser, data: Pe
         horizon = _horizon(t, now)
         _drop_future(session, t)
         remaining = max(15, t.est_minutes - (t.done_minutes or 0))
-        prefs = prefs_of(session.get(UserProfile, user.id))
+        profile = session.get(UserProfile, user.id)
+        prefs = prefs_of(profile)
         sessions = place_sessions(
-            remaining / 60, now, horizon, _busy(session, user.id, now, horizon),
+            remaining / 60, now, horizon, busy_with_life(session, user.id, now, horizon), meals=meals_of(profile),
             allowed=(lambda d: [awake(prefs, d)]) if prefs.has_profile else None,
             preferred=(lambda d: preferred(prefs, d)) if prefs.has_profile else None,
             rank=lambda dt: chrono_rank(prefs, dt),

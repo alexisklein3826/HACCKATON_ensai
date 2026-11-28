@@ -9,6 +9,7 @@ import { useAuth } from "../auth";
 import { RsvpButtons } from "../components/MeetingRsvp";
 import { AvatarStack, Card, EmptyState, ErrorState, MoreButton, PageHeader, Spinner } from "../components/ui";
 import { abbreviate } from "../lib/agenda";
+import WeekBalance from "../components/WeekBalance";
 import { useI18n } from "../i18n";
 import { colorOf, labelOf } from "../lib/agenda";
 import { PERSO, PRIORITY } from "../lib/constants";
@@ -208,6 +209,8 @@ export default function Dashboard() {
           ) : <p className="py-8 text-center text-sm text-slate-500">{t("upcoming_empty")}</p>}
         </Card>
       </div>
+
+      <WeekBalance />
 
       {/* Travail personnel */}
       <Card accent className="mt-6 p-5">

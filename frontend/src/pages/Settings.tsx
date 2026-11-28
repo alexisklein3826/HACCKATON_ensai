@@ -1,12 +1,14 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
-import { Bell, Check, ClipboardList, KeyRound, Languages, LogOut, Palette, Trash2, UserRound } from "lucide-react";
+import { Bell, Check, ClipboardList, KeyRound, Languages, LogOut, Palette, Repeat, Trash2, UserRound, UtensilsCrossed } from "lucide-react";
 import NotificationSettings from "../components/NotificationSettings";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { api, surveyApi } from "../api";
 import ProfileSurvey from "../components/ProfileSurvey";
+import LifeSettings from "../components/LifeSettings";
+import RoutinesSection from "../components/RoutinesSection";
 import { useAuth } from "../auth";
 import { ThemeGrid } from "../components/Logo";
 import ProfileEditor from "../components/ProfileEditor";
@@ -76,6 +78,14 @@ export default function Settings() {
             </Button>
           </div>
           <ProfileSurvey open={surveyOpen} onClose={() => setSurveyOpen(false)} initial={profile?.exists ? profile : null} />
+        </Section>
+
+        <Section icon={<Repeat className="h-4 w-4" />} title={t("routines_title")} sub={t("routines_sub")}>
+          <RoutinesSection />
+        </Section>
+
+        <Section icon={<UtensilsCrossed className="h-4 w-4" />} title={t("life_title")} sub={t("life_sub")}>
+          <LifeSettings />
         </Section>
 
         <Section icon={<Palette className="h-4 w-4" />} title={t("appearance")} sub={t("appearance_sub")}>

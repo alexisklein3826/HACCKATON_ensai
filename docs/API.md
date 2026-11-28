@@ -211,3 +211,11 @@ Rappels automatiques (boucle de fond toutes les 10 min, `GP_REMINDERS=0` pour co
 - `PATCH /personal-tasks/{id}` accepte `done_minutes` (plafonné à `est_minutes`) ; terminer une tâche supprime ses séances à venir. `PersonalTaskRead` ajoute `done_minutes`, `planned_minutes` (séances à venir), `next_session`.
 - `GET /personal-tasks/{id}/slots?minutes=60` : jusqu'à 6 créneaux libres (2 par jour) avant l'échéance (ou 7 jours si elle est passée), heures d'éveil ; `ideal` = dans les créneaux préférés.
 - `POST /personal-tasks/{id}/schedule` : corps `{start, minutes}` = une séance à l'heure choisie (409 si l'agenda est pris, 422 si passé) ; sans corps = tout le reste (estimé − fait) replanifié automatiquement. Séances liées par `uid = perso-{id}`.
+
+## Rythme de vie
+| Méthode | Route | Corps | Réponse |
+|---|---|---|---|
+| GET/POST | `/routines` | `{title, kind: sport\|job\|asso\|trajet\|autre, days[0..6], start "HH:MM", end "HH:MM"}` | activités récurrentes ; posées dans l'agenda sur 16 semaines (`uid routine-{id}`, sport → `slot_type sport`) |
+| PATCH / DELETE | `/routines/{id}` | idem | reposées / retirées (événements futurs) |
+| GET / PATCH | `/me/life` | `{lunch_time, dinner_time, class_break (min), heavy_day (h, 0 = non)}` | repas et récupération, respectés par tous les planificateurs (`services/life.busy_with_life`, `meals` dans `place_sessions`) |
+| GET | `/me/week?start=` | — | bilan lundi→dimanche : par jour `{classes, work, activities, free, sleep, late}`, totaux, `alerts` (`late`, `overloaded`, `no_rest`, `short_sleep`) |

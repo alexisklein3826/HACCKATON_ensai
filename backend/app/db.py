@@ -26,6 +26,8 @@ def _migrate() -> None:
     new_columns = {
         "events": [("subject", "VARCHAR"), ("slot_type", "VARCHAR"), ("color", "VARCHAR"), ("rsvp", "VARCHAR")],
         "projects": [("status", "VARCHAR DEFAULT 'active'"), ("created_by", "INTEGER")],
+        "user_profiles": [("lunch_time", "VARCHAR DEFAULT '12:15'"), ("dinner_time", "VARCHAR DEFAULT '19:30'"),
+                          ("class_break", "INTEGER DEFAULT 0"), ("heavy_day", "FLOAT DEFAULT 0")],
         "personal_tasks": [("done_minutes", "INTEGER DEFAULT 0")],
         "tasks": [("skill", "VARCHAR"), ("done_hours", "FLOAT DEFAULT 0")],
         "notifications": [("task_id", "INTEGER"), ("poll_id", "INTEGER")],

@@ -355,3 +355,20 @@ export const setbackApi = {
 };
 export type Badge = { code: "reliable" | "backup" | "engine"; user: User };
 export type Challenges = { streak: number; best_streak: number; badges: Badge[] };
+
+// --- Rythme de vie : activités récurrentes, repas et récupération, bilan de la semaine ------------------
+export type Routine = { id: number; title: string; kind: "sport" | "job" | "asso" | "trajet" | "autre"; days: number[]; start: string; end: string };
+export type Life = { lunch_time: string; dinner_time: string; class_break: number; heavy_day: number };
+export type WeekSummary = {
+  days: { date: string; classes: number; work: number; activities: number; free: number; sleep: number; late: number }[];
+  classes: number; work: number; activities: number; free: number; sleep_avg: number;
+  alerts: { code: "late" | "overloaded" | "no_rest" | "short_sleep"; params: Record<string, unknown> }[];
+};
+export const lifeApi = {
+  routines: () => request<Routine[]>("/routines"),
+  addRoutine: (r: Omit<Routine, "id">) => request<Routine>("/routines", { body: r }),
+  removeRoutine: (id: number) => request<void>(`/routines/${id}`, { method: "DELETE" }),
+  get: () => request<Life>("/me/life"),
+  set: (l: Life) => request<Life>("/me/life", { method: "PATCH", body: l }),
+  week: () => request<WeekSummary>("/me/week"),
+};

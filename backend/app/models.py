@@ -132,6 +132,10 @@ class UserProfile(SQLModel, table=True):
     meeting_mode: str = "indifferent"  # presentiel | visio | indifferent
     meeting_freq: str = "1/sem"  # 2/sem | 1/sem | 1/2sem | demande
     contact: str = ""
+    lunch_time: str = "12:15"  # repas (le moteur garde ce temps libre)
+    dinner_time: str = "19:30"
+    class_break: int = 0  # minutes de pause après chaque cours
+    heavy_day: float = 0  # heures de cours à partir desquelles la soirée reste libre (0 = non)
     updated_at: datetime = Field(default_factory=datetime.now)
 
 
@@ -292,3 +296,15 @@ class ReminderSent(SQLModel, table=True):
     __tablename__ = "reminders_sent"
     key: str = Field(primary_key=True)
     sent_at: datetime = Field(default_factory=datetime.now)
+
+
+class Routine(SQLModel, table=True):
+    """Activité récurrente (sport, job, asso, trajet…) : posée chaque semaine dans l'agenda (uid routine-<id>)."""
+    __tablename__ = "routines"
+    id: Optional[int] = Field(default=None, primary_key=True)
+    owner_id: int = Field(foreign_key="users.id", index=True)
+    title: str
+    kind: str = "autre"  # sport | job | asso | trajet | autre
+    days: list = Field(default_factory=list, sa_column=Column(JSON))  # 0 = lundi … 6 = dimanche
+    start: str = "18:00"
+    end: str = "19:00"

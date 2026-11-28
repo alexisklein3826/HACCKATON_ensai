@@ -24,14 +24,22 @@ BREAKS = [
 _MIN_LEFTOVER = timedelta(minutes=30)
 
 
-def break_reservations(busy: list[Interval], day) -> list[Interval]:
+def _breaks(day, meals=None) -> list[tuple[datetime, datetime, timedelta, datetime]]:
+    """Fenêtres de repas du jour : horaires par défaut, ou heures de repas de la personne (déjeuner, dîner)."""
+    if not meals:
+        return [(datetime.combine(day, a), datetime.combine(day, b), dur, datetime.combine(day, c)) for a, b, dur, c in BREAKS]
+    lunch, dinner = (datetime.combine(day, t) for t in meals)
+    return [(lunch - timedelta(minutes=45), lunch + timedelta(hours=1, minutes=45), timedelta(minutes=45), lunch),
+            (dinner - timedelta(minutes=45), dinner + timedelta(hours=2), timedelta(hours=1), dinner)]
+
+
+def break_reservations(busy: list[Interval], day, meals=None) -> list[Interval]:
     """Pour chaque pause du jour : si un trou assez long existe dans sa fenêtre, on y réserve
     la durée (au plus près de l'heure idéale, collée à un bord si le reste serait inutilisable).
     S'il n'y a déjà plus de trou suffisant (cours…), rien n'est réservé."""
     busy = merge_intervals(busy)
     out: list[Interval] = []
-    for w_start, w_end, dur, ideal in BREAKS:
-        ws, we, pref = (datetime.combine(day, t) for t in (w_start, w_end, ideal))
+    for ws, we, dur, pref in _breaks(day, meals):
         gaps, cursor = [], ws
         for bs, be in busy:
             if be <= cursor or bs >= we:
@@ -103,7 +111,7 @@ def free_slots(
 
 
 def free_in_windows(busy: list[Interval], windows: list[Interval], min_duration: timedelta,
-                    protect_breaks: bool = True) -> list[Interval]:
+                    protect_breaks: bool = True, meals=None) -> list[Interval]:
     """Parties libres (>= min_duration) de fenêtres quelconques (ex. heures d'éveil d'un jour),
     hors pauses repas protégées (même règle que free_slots)."""
     busy = merge_intervals(busy)
@@ -116,7 +124,7 @@ def free_in_windows(busy: list[Interval], windows: list[Interval], min_duration:
                 day += timedelta(days=1)
         extra: list[Interval] = []
         for day in sorted(days):
-            extra += break_reservations(busy, day)
+            extra += break_reservations(busy, day, meals)
         busy = merge_intervals(busy + extra)
     result: list[Interval] = []
     for ws, we in merge_intervals(windows):
