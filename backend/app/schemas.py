@@ -318,6 +318,7 @@ class PersonalTaskUpdate(BaseModel):
     est_minutes: Optional[int] = Field(default=None, ge=5, le=1440)
     priority: Optional[Priority] = None
     done: Optional[bool] = None
+    done_minutes: Optional[int] = Field(default=None, ge=0, le=1440)
 
 
 class PersonalTaskRead(BaseModel):
@@ -331,6 +332,14 @@ class PersonalTaskRead(BaseModel):
     done_at: Optional[datetime]
     focus_minutes: int
     created_at: datetime
+    done_minutes: int = 0
+    planned_minutes: int = 0  # séances à venir déjà posées dans l'agenda
+    next_session: Optional[datetime] = None
+
+
+class PersonalScheduleIn(BaseModel):
+    start: Optional[datetime] = None  # None = planification automatique du reste
+    minutes: Optional[int] = Field(default=None, ge=15, le=600)
 
 
 # --- Tâches à la main, suggestions, répartition -------------------------------

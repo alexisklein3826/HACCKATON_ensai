@@ -173,15 +173,20 @@ export type Priority = "low" | "medium" | "high";
 export type PersonalTask = {
   id: number; title: string; subject: string; due: string; est_minutes: number; priority: Priority;
   done: boolean; done_at: string | null; focus_minutes: number; created_at: string;
+  done_minutes: number; planned_minutes: number; next_session: string | null; // avancement, séances à venir
 };
 export type PersonalTaskInput = { title: string; subject: string; due: string; est_minutes: number; priority: Priority };
 
 export const personalApi = {
   list: () => request<PersonalTask[]>("/personal-tasks"),
   create: (t: PersonalTaskInput) => request<PersonalTask>("/personal-tasks", { body: t }),
-  update: (id: number, t: Partial<PersonalTaskInput> & { done?: boolean }) =>
+  update: (id: number, t: Partial<PersonalTaskInput> & { done?: boolean; done_minutes?: number }) =>
     request<PersonalTask>(`/personal-tasks/${id}`, { method: "PATCH", body: t }),
   remove: (id: number) => request<void>(`/personal-tasks/${id}`, { method: "DELETE" }),
+  slots: (id: number, minutes: number) => request<Slot[]>(`/personal-tasks/${id}/slots${qs({ minutes: String(minutes) })}`),
+  /** avec `start` : une séance à l'heure choisie ; sans : tout le reste placé automatiquement */
+  schedule: (id: number, b?: { start: string; minutes: number }) =>
+    request<CalEvent[]>(`/personal-tasks/${id}/schedule`, { method: "POST", body: b ?? null }),
 };
 
 // --- Questionnaires & rÃ©partition --------------------------------------------

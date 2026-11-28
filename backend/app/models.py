@@ -112,6 +112,7 @@ class PersonalTask(SQLModel, table=True):
     done: bool = False
     done_at: Optional[datetime] = None
     focus_minutes: int = 0  # temps cumulé en sessions Pomodoro
+    done_minutes: int = 0  # avancement déclaré (minutes déjà faites)
     created_at: datetime = Field(default_factory=datetime.now)
 
 

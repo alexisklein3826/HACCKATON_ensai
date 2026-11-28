@@ -206,3 +206,8 @@ Rappels automatiques (boucle de fond toutes les 10 min, `GP_REMINDERS=0` pour co
 | POST | `/projects/{id}/setback/preview` | `{start, end}` (dates d'absence, pour soi) | `{lost_hours, unplaced_hours, feasible, actions[{task_id, title, kind: help\|transfer, to, hours}], members[{user, before, after}]}` |
 | POST | `/projects/{id}/setback/apply` | idem | même plan appliqué : jours ajoutés à `unavailable`, aides/transferts, tout le monde replanifié, activité `setback` + `task_people backup\|…`, notification `setback` (push/mail) |
 | GET | `/projects/{id}/challenges` | — | `{streak, best_streak, badges[{code: reliable\|backup\|engine, user}]}` (calculé, rien de stocké) |
+
+## Travail personnel : avancement et planification au choix
+- `PATCH /personal-tasks/{id}` accepte `done_minutes` (plafonné à `est_minutes`) ; terminer une tâche supprime ses séances à venir. `PersonalTaskRead` ajoute `done_minutes`, `planned_minutes` (séances à venir), `next_session`.
+- `GET /personal-tasks/{id}/slots?minutes=60` : jusqu'à 6 créneaux libres (2 par jour) avant l'échéance (ou 7 jours si elle est passée), heures d'éveil ; `ideal` = dans les créneaux préférés.
+- `POST /personal-tasks/{id}/schedule` : corps `{start, minutes}` = une séance à l'heure choisie (409 si l'agenda est pris, 422 si passé) ; sans corps = tout le reste (estimé − fait) replanifié automatiquement. Séances liées par `uid = perso-{id}`.

@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { ArrowDownUp, CalendarPlus, Check, CheckCircle2, Clock, ListChecks, Plus, Trash2 } from "lucide-react";
+import { ArrowDownUp, CalendarCheck, CalendarPlus, Check, CheckCircle2, Clock, ListChecks, Plus, Trash2 } from "lucide-react";
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { personalApi, surveyApi, type PersonalTask, type Priority } from "../api";
 import ExamsSection from "../components/ExamsSection";
+import PersonalPlanModal from "../components/PersonalPlanModal";
 import { Button, Card, EmptyState, ErrorState, PageHeader, ProgressBar, Spinner } from "../components/ui";
 import { useI18n } from "../i18n";
 import { PERSO, PRIORITY, SUBJECT_PRESETS } from "../lib/constants";
@@ -54,11 +55,7 @@ export default function PersonalWork() {
     onSuccess: (task) => { if (task.done) toast.success(t("task_completed")); invalidate(); },
     onError: (e) => toast.error(tErr(e)),
   });
-  const plan = useMutation({
-    mutationFn: surveyApi.schedulePersonal,
-    onSuccess: (evs) => { toast.success(t("planned_n", { n: evs.length })); qc.invalidateQueries({ queryKey: ["events"] }); },
-    onError: (e) => toast.error(tErr(e)),
-  });
+  const [planId, setPlanId] = useState<number | null>(null); // fenêtre « Planifier » / avancement
   const remove = useMutation({
     mutationFn: personalApi.remove,
     onSuccess: () => { toast.success(t("task_deleted")); invalidate(); },
@@ -167,14 +164,24 @@ export default function PersonalWork() {
                     <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
                       <span className="rounded-full px-2 py-0.5 font-medium" style={{ backgroundColor: `${PERSO.color}1f`, color: PERSO.color }}>{x.subject}</span>
                       <span className={due.cls}>{due.text}</span>
-                      <span className="flex items-center gap-1 text-slate-500"><Clock className="h-3 w-3" />{fmtMinutes(x.est_minutes)}</span>
+                      <span className="flex items-center gap-1 text-slate-500"><Clock className="h-3 w-3" />
+                        {x.done_minutes > 0 && !x.done ? `${fmtMinutes(x.done_minutes)} / ` : ""}{fmtMinutes(x.est_minutes)}
+                      </span>
+                      {!x.done && x.next_session && (
+                        <span className="flex items-center gap-1 text-emerald-600">
+                          <CalendarCheck className="h-3 w-3" />{t("perso_next", { date: `${fmtDate(x.next_session)} ${fmtTime(x.next_session)}` })}
+                        </span>
+                      )}
                     </div>
+                    {!x.done && x.done_minutes > 0 && (
+                      <ProgressBar value={x.done_minutes / x.est_minutes} className="mt-1.5 h-1 max-w-xs" color="bg-emerald-500" />
+                    )}
                   </div>
                   <span className={clsx("hidden shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 sm:inline", PRIORITY[x.priority].cls)}>
                     {t(PRIORITY[x.priority].label)}
                   </span>
                   {!x.done && (
-                    <button onClick={() => plan.mutate(x.id)} title={t("plan_task")}
+                    <button onClick={() => setPlanId(x.id)} title={t("plan_task")}
                       className="flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-brand-600 transition hover:bg-brand-50">
                       <CalendarPlus className="h-4 w-4" /><span className="hidden sm:inline">{t("plan_task")}</span>
                     </button>
@@ -186,6 +193,8 @@ export default function PersonalWork() {
             })}
           </Card>
         )}
+
+        <PersonalPlanModal task={tasks.find((x) => x.id === planId) ?? null} onClose={() => setPlanId(null)} />
 
         {/* Ajout rapide */}
         <Card className="p-5">
