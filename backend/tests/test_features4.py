@@ -44,21 +44,6 @@ def test_setback_nothing_to_move_and_validation(client):
     assert client.post(f"/api/projects/{p['id']}/setback/preview", headers=a["h"], json=bad).status_code == 422
 
 
-def test_calendar_feed(client):
-    a, b, c, g, p = _project(client)
-    st = (datetime.now() + timedelta(days=1)).replace(hour=9, minute=0, second=0, microsecond=0)
-    client.post("/api/events", headers=a["h"], json={"title": "Cours de probas", "slot_type": "cm",
-                                                     "start": st.isoformat(), "end": (st + timedelta(hours=2)).isoformat()})
-    tok = client.get("/api/me/calendar-link", headers=a["h"]).json()["token"]
-    assert client.get("/api/me/calendar-link", headers=a["h"]).json()["token"] == tok  # stable
-    r = client.get(f"/api/calendar/{tok}.ics")  # sans connexion
-    assert r.status_code == 200 and r.headers["content-type"].startswith("text/calendar")
-    assert "BEGIN:VEVENT" in r.text and "Rapport" in r.text and "Cours de probas" not in r.text
-    assert client.get("/api/calendar/nimportequoi-nimportequoi.ics").status_code == 404
-    new = client.post("/api/me/calendar-link/reset", headers=a["h"]).json()["token"]
-    assert new != tok and client.get(f"/api/calendar/{tok}.ics").status_code == 404
-
-
 def test_challenges(client):
     a, b, c, g, p = _project(client)
     tid = p["tasks"][0]["id"]

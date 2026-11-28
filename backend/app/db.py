@@ -31,7 +31,7 @@ def _migrate() -> None:
         "project_answers": [("wanted_skills", "JSON"), ("avoid_skills", "JSON"),
                             ("familiarity", "VARCHAR DEFAULT 'aise'"), ("work_mode", "VARCHAR DEFAULT 'binome'"),
                             ("note", "VARCHAR DEFAULT ''")],
-        "users": [("avatar", "TEXT"), ("email", "VARCHAR"), ("email_notifs", "BOOLEAN DEFAULT 1"), ("google_sub", "VARCHAR"), ("calendar_token", "VARCHAR")],
+        "users": [("avatar", "TEXT"), ("email", "VARCHAR"), ("email_notifs", "BOOLEAN DEFAULT 1"), ("google_sub", "VARCHAR")],
     }
     with engine.begin() as conn:
         for table, columns in new_columns.items():

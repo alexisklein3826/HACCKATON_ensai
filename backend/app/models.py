@@ -17,7 +17,6 @@ class User(SQLModel, table=True):
     email: Optional[str] = Field(default=None, index=True)  # pour les mails (unicité vérifiée dans le code)
     email_notifs: bool = True
     google_sub: Optional[str] = Field(default=None, index=True)  # identifiant Google (connexion Google)
-    calendar_token: Optional[str] = None  # lien d'abonnement .ics (agenda sur le téléphone)
 
 
 class Group(SQLModel, table=True):

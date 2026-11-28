@@ -701,11 +701,7 @@ class SetbackOut(BaseModel):
     members: list[SetbackMember]
 
 
-# --- Agenda sur le téléphone & défis -----------------------------------------------------------------
-class CalendarLink(BaseModel):
-    token: str
-
-
+# --- Défis d'équipe ------------------------------------------------------------------------------------
 class BadgeOut(BaseModel):
     code: Literal["reliable", "backup", "engine"]
     user: UserRead

@@ -347,9 +347,5 @@ export const setbackApi = {
   apply: (projectId: number, b: { start: string; end: string }) =>
     request<SetbackResult>(`/projects/${projectId}/setback/apply`, { body: b }),
 };
-export const calendarApi = {
-  link: () => request<{ token: string }>("/me/calendar-link"),
-  reset: () => request<{ token: string }>("/me/calendar-link/reset", { method: "POST" }),
-};
 export type Badge = { code: "reliable" | "backup" | "engine"; user: User };
 export type Challenges = { streak: number; best_streak: number; badges: Badge[] };
