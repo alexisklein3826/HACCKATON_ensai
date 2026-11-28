@@ -668,6 +668,8 @@ class ReportOut(BaseModel):
     progress: float
     total_hours: float
     done_hours: float
+    tasks_total: int = 0
+    tasks_done: int = 0
     members: list[ReportMember]
     polls: list[ReportPoll]
     generated_at: datetime

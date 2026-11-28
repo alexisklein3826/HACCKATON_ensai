@@ -32,8 +32,6 @@ export default function ProjectReport() {
   if (isLoading) return <Spinner />;
   if (error || !r) return <ErrorState error={error} onRetry={refetch} />;
 
-  const tasksDone = r.members.reduce((n, m) => n + m.tasks.filter((x) => x.status === "done").length, 0);
-  const tasksAll = r.members.reduce((n, m) => n + m.tasks.length, 0);
   const active = r.members.filter((m) => m.share_done > 0);
 
   return (
@@ -54,7 +52,7 @@ export default function ProjectReport() {
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
         <Stat icon={<Gauge className="h-5 w-5" />} value={`${pct(r.progress)} %`} label={t("report_progress")} />
         <Stat icon={<Clock className="h-5 w-5" />} value={`${fmtH(r.done_hours)} / ${fmtH(r.total_hours)}`} label={t("report_hours")} />
-        <Stat icon={<CheckCircle2 className="h-5 w-5" />} value={`${tasksDone} / ${tasksAll}`} label={t("report_tasks_done")} />
+        <Stat icon={<CheckCircle2 className="h-5 w-5" />} value={`${r.tasks_done} / ${r.tasks_total}`} label={t("report_tasks_done")} />
       </div>
 
       {active.length > 0 && (

@@ -330,6 +330,7 @@ def project_report(project_id: int, session: SessionDep, user: CurrentUser):
                                 votes=sum(counts.values())))
     return ReportOut(title=p.title, type=p.type, created_at=p.created_at, deadline=p.deadline,
                      progress=round(done_total / total, 3) if total else 0.0, total_hours=total, done_hours=done_total,
+                     tasks_total=len(tasks), tasks_done=sum(1 for t in tasks if t.status == "done"),
                      members=out_members, polls=polls, generated_at=datetime.now())
 
 

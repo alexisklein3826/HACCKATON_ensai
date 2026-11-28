@@ -324,6 +324,7 @@ export type Activity = {
 };
 export type ProjectReportData = {
   title: string; type: string; created_at: string; deadline: string; progress: number; total_hours: number; done_hours: number;
+  tasks_total: number; tasks_done: number;
   members: { user: User; hours_planned: number; hours_done: number; share_done: number; comments: number;
     tasks: { title: string; status: TaskStatus; hours: number; hours_done: number; shared: boolean }[] }[];
   polls: { question: string; winner: string | null; votes: number }[];

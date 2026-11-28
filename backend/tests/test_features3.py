@@ -47,7 +47,7 @@ def test_activity_and_report(client):
     assert kinds[0] == "task_status" and acts[0]["label"].startswith("done|") and acts[0]["actor"]["id"] == a["user"]["id"]
     assert {"plan", "task_people", "comment", "project_created"} <= set(kinds)
     rep = client.get(f"/api/projects/{p['id']}/report", headers=c["h"]).json()
-    assert rep["progress"] == 1 and rep["done_hours"] == 4
+    assert rep["progress"] == 1 and rep["done_hours"] == 4 and rep["tasks_done"] == rep["tasks_total"] == 1
     by = {m["user"]["id"]: m for m in rep["members"]}
     assert by[a["user"]["id"]]["hours_done"] == 2 and by[b["user"]["id"]]["share_done"] == 0.5
     assert by[b["user"]["id"]]["comments"] == 1 and by[c["user"]["id"]]["hours_planned"] == 0
