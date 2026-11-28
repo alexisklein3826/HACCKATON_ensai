@@ -8,6 +8,7 @@ from sqlmodel import Session, func, select
 
 from app.auth import create_token, hash_password, verify_password
 from app.deps import CurrentUser, SessionDep
+from app import clock as _clock
 from app.models import User
 from app.schemas import AuthConfig, DeleteAccountIn, GoogleIn, LoginIn, MeRead, MeUpdate, PasswordChange, RegisterIn, TokenOut
 from app.services.notify import cfg, push_key, smtp_ready
@@ -38,7 +39,8 @@ def _email_free(session: Session, email: str, me_id: int | None = None) -> str:
 def auth_config():
     """Ce qui est configuré côté serveur (le front n'affiche que ces options)."""
     return AuthConfig(google_client_id=cfg("GP_GOOGLE_CLIENT_ID") or None, push_key=push_key(), email=smtp_ready(),
-                      demo=os.getenv("GP_DEMO", "1") != "0", app_url=cfg("GP_APP_URL").rstrip("/") or None)
+                      demo=os.getenv("GP_DEMO", "1") != "0", app_url=cfg("GP_APP_URL").rstrip("/") or None,
+                      clock_offset_ms=_clock.offset_ms())
 
 
 @router.post("/register", response_model=TokenOut, status_code=201)

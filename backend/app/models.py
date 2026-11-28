@@ -1,5 +1,7 @@
 """Tables de la base (SQLModel + SQLite). Datetimes naïfs = heure locale (Europe/Paris)."""
 from datetime import datetime
+
+from app import clock as _clock
 from typing import Optional
 
 from sqlalchemy import JSON, Column, or_
@@ -25,7 +27,7 @@ class Group(SQLModel, table=True):
     name: str
     invite_code: str = Field(index=True, unique=True)
     created_by: int = Field(foreign_key="users.id")
-    created_at: datetime = Field(default_factory=datetime.now)
+    created_at: datetime = Field(default_factory=_clock.now)
 
 
 class Membership(SQLModel, table=True):
@@ -42,7 +44,7 @@ class Project(SQLModel, table=True):
     title: str
     deadline: datetime
     type: str  # rapport | oral | code | mixte
-    created_at: datetime = Field(default_factory=datetime.now)
+    created_at: datetime = Field(default_factory=_clock.now)
     status: str = "active"  # draft (questionnaire en cours) | active
     created_by: Optional[int] = Field(default=None, foreign_key="users.id")
 
@@ -96,7 +98,7 @@ class GroupFile(SQLModel, table=True):
     content_type: str = "application/octet-stream"
     size: int = 0
     uploaded_by: int = Field(foreign_key="users.id")
-    uploaded_at: datetime = Field(default_factory=datetime.now)
+    uploaded_at: datetime = Field(default_factory=_clock.now)
 
 
 class PersonalTask(SQLModel, table=True):
@@ -113,7 +115,7 @@ class PersonalTask(SQLModel, table=True):
     done_at: Optional[datetime] = None
     focus_minutes: int = 0  # temps cumulé en sessions Pomodoro
     done_minutes: int = 0  # avancement déclaré (minutes déjà faites)
-    created_at: datetime = Field(default_factory=datetime.now)
+    created_at: datetime = Field(default_factory=_clock.now)
 
 
 class UserProfile(SQLModel, table=True):
@@ -136,7 +138,7 @@ class UserProfile(SQLModel, table=True):
     dinner_time: str = "19:30"
     class_break: int = 0  # minutes de pause après chaque cours
     heavy_day: float = 0  # heures de cours à partir desquelles la soirée reste libre (0 = non)
-    updated_at: datetime = Field(default_factory=datetime.now)
+    updated_at: datetime = Field(default_factory=_clock.now)
 
 
 class ProjectAnswer(SQLModel, table=True):
@@ -156,7 +158,7 @@ class ProjectAnswer(SQLModel, table=True):
     familiarity: str = "aise"  # decouverte | aise | expert (niveau sur le sujet)
     work_mode: str = "binome"  # seul | binome | ensemble
     note: str = ""  # contraintes / remarques libres
-    updated_at: datetime = Field(default_factory=datetime.now)
+    updated_at: datetime = Field(default_factory=_clock.now)
 
 
 # ---------- Discussion de projet ----------
@@ -168,7 +170,7 @@ class Channel(SQLModel, table=True):
     name: str
     is_default: bool = False
     created_by: Optional[int] = Field(default=None, foreign_key="users.id")
-    created_at: datetime = Field(default_factory=datetime.now)
+    created_at: datetime = Field(default_factory=_clock.now)
 
 
 class Message(SQLModel, table=True):
@@ -178,7 +180,7 @@ class Message(SQLModel, table=True):
     author_id: int = Field(foreign_key="users.id")
     body: str
     reply_to_id: Optional[int] = Field(default=None, foreign_key="messages.id")
-    created_at: datetime = Field(default_factory=datetime.now, index=True)
+    created_at: datetime = Field(default_factory=_clock.now, index=True)
     edited_at: Optional[datetime] = None
     deleted: bool = False
     pinned: bool = False
@@ -208,7 +210,7 @@ class Notification(SQLModel, table=True):
     task_id: Optional[int] = Field(default=None, foreign_key="tasks.id")  # commentaire de tâche
     poll_id: Optional[int] = Field(default=None, foreign_key="polls.id")  # sondage
     excerpt: str = ""
-    created_at: datetime = Field(default_factory=datetime.now, index=True)
+    created_at: datetime = Field(default_factory=_clock.now, index=True)
     read: bool = False
 
 
@@ -220,7 +222,7 @@ class PushSubscription(SQLModel, table=True):
     endpoint: str = Field(index=True, unique=True)
     p256dh: str
     auth: str
-    created_at: datetime = Field(default_factory=datetime.now)
+    created_at: datetime = Field(default_factory=_clock.now)
 
 
 class TaskMember(SQLModel, table=True):
@@ -236,7 +238,7 @@ class TaskComment(SQLModel, table=True):
     task_id: int = Field(foreign_key="tasks.id", index=True)
     author_id: int = Field(foreign_key="users.id")
     body: str
-    created_at: datetime = Field(default_factory=datetime.now)
+    created_at: datetime = Field(default_factory=_clock.now)
 
 
 class Poll(SQLModel, table=True):
@@ -248,7 +250,7 @@ class Poll(SQLModel, table=True):
     question: str
     multiple: bool = False
     closed: bool = False
-    created_at: datetime = Field(default_factory=datetime.now)
+    created_at: datetime = Field(default_factory=_clock.now)
 
 
 class PollOption(SQLModel, table=True):
@@ -276,7 +278,7 @@ class Exam(SQLModel, table=True):
     date: datetime
     difficulty: int = 2  # 1 facile | 2 moyen | 3 difficile
     prep_hours: float = 8.0
-    created_at: datetime = Field(default_factory=datetime.now)
+    created_at: datetime = Field(default_factory=_clock.now)
 
 
 class Activity(SQLModel, table=True):
@@ -288,14 +290,14 @@ class Activity(SQLModel, table=True):
     kind: str
     label: str = ""
     task_id: Optional[int] = None  # pas de clé étrangère : l'historique survit à la suppression de la tâche
-    created_at: datetime = Field(default_factory=datetime.now, index=True)
+    created_at: datetime = Field(default_factory=_clock.now, index=True)
 
 
 class ReminderSent(SQLModel, table=True):
     """Rappels déjà envoyés (clé unique : jamais de doublon)."""
     __tablename__ = "reminders_sent"
     key: str = Field(primary_key=True)
-    sent_at: datetime = Field(default_factory=datetime.now)
+    sent_at: datetime = Field(default_factory=_clock.now)
 
 
 class Routine(SQLModel, table=True):

@@ -7,7 +7,7 @@ _tmp = tempfile.mkdtemp()
 os.environ["GP_DB_URL"] = f"sqlite:///{Path(_tmp) / 'test.db'}"
 os.environ["GP_UPLOAD_DIR"] = str(Path(_tmp) / "uploads")
 # jamais de vrais mails / push / Google pendant les tests (le .env local est ignoré : variables déjà définies)
-for _k in ("GP_SMTP_USER", "GP_SMTP_PASSWORD", "GP_VAPID_PUBLIC", "GP_VAPID_PRIVATE", "GP_GOOGLE_CLIENT_ID", "GP_APP_URL"):
+for _k in ("GP_SMTP_USER", "GP_SMTP_PASSWORD", "GP_VAPID_PUBLIC", "GP_VAPID_PRIVATE", "GP_GOOGLE_CLIENT_ID", "GP_APP_URL", "GP_DEMO_DATE"):
     os.environ[_k] = ""
 os.environ["GP_REMINDERS"] = "0"  # pas de boucle de rappels pendant les tests (testée directement)
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))

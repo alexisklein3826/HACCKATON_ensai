@@ -2,6 +2,8 @@
 import math
 from datetime import datetime, timedelta
 
+from app import clock as _clock
+
 from fastapi import APIRouter, HTTPException
 from sqlmodel import Session, select
 
@@ -38,7 +40,7 @@ def _hours(events: list[Event]) -> float:
 
 def schedule_exam(session: Session, exam: Exam) -> None:
     """(Re)pose les sessions futures : heures restantes = prévues − déjà révisées."""
-    now = datetime.now().replace(second=0, microsecond=0)
+    now = _clock.now().replace(second=0, microsecond=0)
     events = _sessions(session, exam)
     for e in events:
         if e.start >= now:
@@ -63,7 +65,7 @@ def schedule_exam(session: Session, exam: Exam) -> None:
 
 
 def exam_out(session: Session, exam: Exam) -> ExamOut:
-    now = datetime.now()
+    now = _clock.now()
     events = _sessions(session, exam)
     upcoming = [e for e in events if e.start >= now]
     return ExamOut(
@@ -77,14 +79,14 @@ def exam_out(session: Session, exam: Exam) -> ExamOut:
 
 @router.get("", response_model=list[ExamOut])
 def list_exams(session: SessionDep, user: CurrentUser):
-    exams = session.exec(select(Exam).where(Exam.owner_id == user.id, Exam.date > datetime.now() - timedelta(days=1))
+    exams = session.exec(select(Exam).where(Exam.owner_id == user.id, Exam.date > _clock.now() - timedelta(days=1))
                          .order_by(Exam.date)).all()
     return [exam_out(session, e) for e in exams]
 
 
 @router.post("", response_model=ExamOut, status_code=201)
 def create_exam(data: ExamIn, session: SessionDep, user: CurrentUser):
-    if data.date <= datetime.now():
+    if data.date <= _clock.now():
         raise HTTPException(422, "La date de l'examen doit être dans le futur")
     exam = Exam(owner_id=user.id, subject=data.subject.strip(), title=(data.title or "").strip(), date=data.date,
                 difficulty=data.difficulty, prep_hours=data.prep_hours or DEFAULT_HOURS[data.difficulty])
@@ -101,7 +103,7 @@ def update_exam(exam_id: int, data: ExamPatch, session: SessionDep, user: Curren
     """Changer les heures de révision voulues (ou la date / la difficulté) : les séances futures sont replanifiées."""
     exam = _own(session, exam_id, user)
     changes = data.model_dump(exclude_unset=True, exclude_none=True)
-    if "date" in changes and changes["date"] <= datetime.now():
+    if "date" in changes and changes["date"] <= _clock.now():
         raise HTTPException(422, "La date de l'examen doit être dans le futur")
     for k, v in changes.items():
         setattr(exam, k, v)
@@ -122,7 +124,7 @@ def reschedule_exam(exam_id: int, session: SessionDep, user: CurrentUser):
 @router.delete("/{exam_id}", status_code=204)
 def delete_exam(exam_id: int, session: SessionDep, user: CurrentUser):
     exam = _own(session, exam_id, user)
-    now = datetime.now()
+    now = _clock.now()
     for e in _sessions(session, exam):
         if e.start >= now:  # on garde l'historique des révisions passées
             session.delete(e)

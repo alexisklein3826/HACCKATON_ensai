@@ -65,3 +65,13 @@ def test_week_summary(client):
     day = next(x for x in w["days"] if x["date"] == today.isoformat())
     assert day["late"] == 1 and day["free"] > 0
     assert any(x["code"] == "late" for x in w["alerts"])
+
+
+def test_demo_clock_offset():
+    from app.clock import compute_offset
+
+    sat = date(2026, 11, 28)
+    assert compute_offset("lundi", sat) == timedelta(days=2)
+    assert compute_offset("lundi", date(2026, 11, 30)) == timedelta(0)  # déjà lundi
+    assert compute_offset("2026-12-07", sat) == timedelta(days=9)
+    assert compute_offset("", sat) == timedelta(0)

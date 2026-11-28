@@ -1,4 +1,7 @@
+import math
 from datetime import date, datetime
+
+from app import clock as _clock
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException
@@ -91,13 +94,13 @@ def schedule_task(session: Session, task: Task, project: Project) -> None:
     people = task_people(session, task)
     if not people:
         return
-    start = max(task.start, datetime.now().replace(second=0, microsecond=0))
+    start = max(task.start, _clock.now().replace(second=0, microsecond=0))
     if task.due <= start:
         return
     remaining = task.est_hours - min(task.done_hours or 0.0, task.est_hours)
     if remaining <= 0:
         return
-    share = remaining / len(people)  # tâche à plusieurs : les heures restantes sont partagées
+    share = math.ceil(remaining / len(people) * 2) / 2  # tâche à plusieurs : heures partagées, à la demi-heure
     for uid in people:
         for s, e in place_for(session, task, project, uid, share, start):
             session.add(Event(owner_id=uid, title=f"{task.title} · {project.title}", start=s, end=e,
@@ -127,7 +130,7 @@ def create_project(group_id: int, data: ProjectCreate, session: SessionDep, user
                       status=data.status, created_by=user.id)
     session.add(project)
     session.flush()
-    now = datetime.now().replace(second=0, microsecond=0)
+    now = _clock.now().replace(second=0, microsecond=0)
     drafts = [t.model_dump(exclude={"order"}) for t in data.tasks]
     if data.status == "active":  # responsables manquants : répartition selon les profils
         members = group_members(session, group_id)
@@ -219,7 +222,7 @@ def project_health(project_id: int, session: SessionDep, user: CurrentUser):
     p = _get_project(session, project_id, user)
     tasks = session.exec(select(Task).where(Task.project_id == p.id)).all()
     members = group_members(session, p.group_id)
-    now = datetime.now()
+    now = _clock.now()
     total = sum(t.est_hours for t in tasks) or 1.0
     def progress_h(t: Task) -> float:  # heures déclarées ; « en cours » sans avancement déclaré = moitié
         return hours_done(t) if t.status == "done" or t.done_hours else (t.est_hours * 0.5 if t.status == "doing" else 0.0)
@@ -282,7 +285,7 @@ def assign_preview(group_id: int, data: AssignIn, session: SessionDep, user: Cur
     """Propose responsables (selon profils) et dates pour une liste de tâches saisies à la main. N'enregistre rien."""
     require_member(session, group_id, user)
     members = group_members(session, group_id)
-    now = datetime.now().replace(second=0, microsecond=0)
+    now = _clock.now().replace(second=0, microsecond=0)
     if data.deadline <= now:
         raise HTTPException(422, "La deadline doit être dans le futur")
     project, buffer = None, 1
@@ -324,7 +327,7 @@ def plan_project_tasks(project_id: int, data: ProjectPlanIn, session: SessionDep
         session.delete(old)
     session.flush()
     charter = compute_charter(session, p, members)
-    now = datetime.now().replace(second=0, microsecond=0)
+    now = _clock.now().replace(second=0, microsecond=0)
     drafts = assign_tasks([t.model_dump(exclude={"order"}) for t in data.tasks], member_contexts(session, p, members),
                           now, p.deadline, charter.buffer_days)
     p.status = "active"

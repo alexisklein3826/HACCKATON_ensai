@@ -62,6 +62,7 @@ class AuthConfig(BaseModel):
     email: bool
     demo: bool = True  # boutons « Comptes de démo » sur la page de connexion
     app_url: Optional[str] = None  # adresse publique (tunnel) : liens et QR codes d'invitation
+    clock_offset_ms: int = 0  # horloge de démo (GP_DEMO_DATE) : décalage appliqué aussi par l'interface
 
 
 class PushSubIn(BaseModel):

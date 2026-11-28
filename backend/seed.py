@@ -16,6 +16,8 @@ import random
 import shutil
 from datetime import date, datetime, time, timedelta
 
+from app import clock as _clock
+
 from sqlmodel import Session, SQLModel, select
 
 from app.auth import hash_password
@@ -62,12 +64,20 @@ WEEK = [
 # Activités perso récurrentes : (identifiant, jour, début, fin, titre, type)
 # Activités récurrentes (modèle Routine) : (identifiant, titre, type, jours, début, fin)
 ROUTINES = [
+    # Alexis : sport, job du jeudi soir, footing du samedi
     ("alexis", "Sport", "sport", [0], "17:30", "19:00"),
+    ("alexis", "Job étudiant — bibliothèque", "job", [3], "18:30", "21:30"),
+    ("alexis", "Footing au Thabor", "sport", [5], "10:00", "11:00"),
+    # Rémi : sport, foot, bureau de l'asso, repas de famille du dimanche
     ("remi", "Sport", "sport", [0], "17:30", "19:00"),
     ("remi", "Foot avec l'asso", "sport", [2], "18:00", "20:00"),
-    ("alexis", "Job étudiant — bibliothèque", "job", [3], "18:30", "21:30"),
+    ("remi", "Réunion du BDE", "asso", [1], "17:15", "18:30"),
+    ("remi", "Repas de famille", "autre", [6], "12:00", "15:00"),
+    # Marius : bus quotidien, guitare, piscine, job du samedi
+    ("marius", "Bus Rennes → Ker Lann", "trajet", [0, 1, 2, 3, 4], "07:20", "08:00"),
     ("marius", "Cours de guitare", "autre", [1], "18:00", "19:00"),
-    ("marius", "Job — marché des Lices", "job", [5], "10:00", "13:00"),
+    ("marius", "Piscine", "sport", [4], "18:00", "19:00"),
+    ("marius", "Job — marché des Lices", "job", [5], "09:00", "13:00"),
 ]
 
 # --- Fichiers partagés -------------------------------------------------------------------------------
@@ -115,11 +125,13 @@ PROFILES = {
     "remi": dict(skills={"code": 5, "stats": 3, "redaction": 2, "oral": 3, "biblio": 3, "forme": 4, "orga": 2},
                  likes=["code", "forme"], avoids=["redaction"], availability=WEEKDAYS(["matin", "aprem"], []),
                  wake_week="07:00", sleep_week="23:00", wake_weekend="09:00", sleep_weekend="00:00",
-                 chronotype="matin", meeting_mode="visio", meeting_freq="2/sem", contact="Discord"),
+                 chronotype="matin", meeting_mode="visio", meeting_freq="2/sem", contact="Discord",
+                 lunch_time="12:00", dinner_time="19:00", class_break=0, heavy_day=0),
     "marius": dict(skills={"code": 2, "stats": 4, "redaction": 5, "oral": 4, "biblio": 4, "forme": 3, "orga": 4},
                    likes=["redaction", "oral"], avoids=["code"], availability=WEEKDAYS(["aprem", "soir"], ["soir"]),
                    wake_week="07:30", sleep_week="01:00", wake_weekend="10:30", sleep_weekend="02:00",
-                   chronotype="soir", meeting_mode="presentiel", meeting_freq="1/sem", contact="WhatsApp"),
+                   chronotype="soir", meeting_mode="presentiel", meeting_freq="1/sem", contact="WhatsApp",
+                   lunch_time="13:00", dinner_time="20:30", class_break=30, heavy_day=7),
 }
 # Projet statistique (attentes volontairement différentes -> « à discuter » dans la charte)
 ANSWERS = {
@@ -303,6 +315,74 @@ def seed_eco_project(s: Session, g: Group, users: dict[str, User], now: datetime
     return p
 
 
+# Gros projet de janvier (informatique) : tout le monde a répondu, rétroplanning sur 8 semaines
+ANSWERS_INFO = {
+    "alexis": dict(role="stats", wanted_skills=["code", "stats"], avoid_skills=["oral"], familiarity="aise",
+                   work_mode="binome", max_hours_week=5, target="max", buffer_days=4, note="Job le jeudi soir"),
+    "remi": dict(role="code", wanted_skills=["code"], avoid_skills=["redaction"], familiarity="expert",
+                 work_mode="seul", max_hours_week=7, target="max", buffer_days=5, note="Je peux avancer pendant les vacances"),
+    "marius": dict(role="redaction", wanted_skills=["redaction", "oral"], avoid_skills=["code"], familiarity="decouverte",
+                   work_mode="ensemble", max_hours_week=5, target="bien", buffer_days=3, note="Absent du 24 au 27 décembre"),
+}
+
+
+def seed_info_project(s: Session, g: Group, users: dict[str, User], now: datetime) -> tuple[Project, list[Task]]:
+    """Projet informatique à rendre fin janvier : 72 h, 9 tâches réparties selon les profils, démarré il y a 4 jours."""
+    r = users["remi"]
+    ids = [u.id for u in users.values()]
+    start = now - timedelta(days=4)
+    deadline = datetime.combine((now + timedelta(weeks=7, days=4)).date(), time(23, 59))
+    p = Project(group_id=g.id, title="Projet informatique : appli de covoiturage pour Ker Lann", deadline=deadline,
+                type="code", created_at=start, status="active", created_by=r.id)
+    s.add(p)
+    s.flush()
+    for login, ans in ANSWERS_INFO.items():
+        a = dict(ans)
+        if login == "marius":  # vacances : absent quelques jours
+            a["unavailable"] = [d.isoformat() for d in (date(deadline.year if deadline.month == 12 else deadline.year - 1, 12, x)
+                                                        for x in range(24, 28))]
+        s.add(ProjectAnswer(project_id=p.id, user_id=users[login].id, **a))
+    s.flush()
+    planned = [{"title": t.title, "phase": t.phase, "skill": SKILL_OF.get(t.title), "est_hours": t.est_hours,
+                "start": t.start, "due": t.due} for t in plan_project(ids, start, deadline, "code", total_hours=72)]
+    planned = assign_tasks(planned, member_contexts(s, p, list(users.values())), start, deadline)
+    tasks = []
+    for i, t in enumerate(planned):
+        task = Task(project_id=p.id, title=t["title"], phase=t["phase"], skill=t["skill"], est_hours=t["est_hours"],
+                    assignee_id=t["assignee_id"], start=t["start"], due=t["due"],
+                    status="done" if t["due"] < now else "todo", order=i)
+        s.add(task)
+        tasks.append(task)
+    s.flush()
+    first = next((t for t in tasks if t.status == "todo"), None)
+    if first:
+        first.status = "doing"
+        first.done_hours = round(first.est_hours * 0.5 * 2) / 2
+    for t in tasks:
+        schedule_task(s, t, p)
+    by_id = {u.id: u for u in users.values()}
+    s.add(Activity(project_id=p.id, actor_id=r.id, kind="project_created", label=p.title, created_at=start))
+    s.add(Activity(project_id=p.id, actor_id=r.id, kind="plan", label=str(len(tasks)), created_at=start + timedelta(hours=2)))
+    if first:
+        who = by_id.get(first.assignee_id, r)
+        s.add(Activity(project_id=p.id, actor_id=who.id, kind="task_status", label=f"doing|{first.title}", task_id=first.id,
+                       created_at=now - timedelta(days=2)))
+        s.add(Activity(project_id=p.id, actor_id=who.id, kind="task_progress",
+                       label=f"{first.done_hours:g}/{first.est_hours:g}|{first.title}", task_id=first.id,
+                       created_at=now - timedelta(hours=5)))
+    c = Channel(project_id=p.id, name="Général", is_default=True, created_by=r.id, created_at=start)
+    s.add(c)
+    s.flush()
+    for who, hours, body in [
+        (r, 90, "Projet de janvier lancé 🚗 : rétroplanning généré, chacun a ses sessions, même pendant les vacances."),
+        (users["marius"], 70, "Merci ! J'ai noté mon absence du 24 au 27, l'appli en a tenu compte 👍"),
+        (users["alexis"], 30, "Je prends les specs avec Rémi cette semaine."),
+    ]:
+        s.add(Message(channel_id=c.id, author_id=who.id, body=body, created_at=now - timedelta(hours=hours)))
+    s.commit()
+    return p, tasks
+
+
 def seed_collab(s: Session, p: Project, eco: Project, tasks: list[Task], users: dict[str, User], now: datetime) -> None:
     """Commentaires @mentions, sondage ouvert (Alexis n'a pas voté) et clos, tchats, notifications, fil d'activité."""
     a, r, m = users["alexis"], users["remi"], users["marius"]
@@ -443,7 +523,7 @@ def main() -> None:
     SQLModel.metadata.drop_all(engine)
     shutil.rmtree(UPLOAD_DIR, ignore_errors=True)
     init_db()
-    now = datetime.now().replace(second=0, microsecond=0)
+    now = _clock.now().replace(second=0, microsecond=0)
     algo = datetime.combine(_weekday(now + timedelta(days=6)).date(), time(9))
     proba = datetime.combine(_weekday(now + timedelta(days=13)).date(), time(9))
     exams = [("Algorithmique et complexité", algo, algo + timedelta(hours=2)),
@@ -481,6 +561,7 @@ def main() -> None:
         seed_meetings(s, g, users, now)  # avant le rétroplanning : les sessions évitent les réunions
         p, tasks = seed_stat_project(s, g, users, now)
         eco = seed_eco_project(s, g, users, now)
+        info, info_tasks = seed_info_project(s, g, users, now)
         for who, subject, name, content in FILES:
             ctype = "text/csv" if name.endswith(".csv") else "text/markdown" if name.endswith(".md") else "text/plain"
             save_group_file(s, g.id, users[who].id, name, content.encode(), subject, ctype)
@@ -488,8 +569,10 @@ def main() -> None:
         perso = seed_personal(s, users, now)
         n_exams = seed_exams(s, users, now, exams)
         group_name = g.name
+        info_deadline = info.deadline
 
     print(f"  {courses} cours (S1 de 1A, vraies matières), activités perso, partiels le {algo:%d/%m} et le {proba:%d/%m}")
+    print(f"  Projet de janvier : {len(info_tasks)} tâches jusqu'au {info_deadline:%d/%m/%Y}")
     print(f"  Groupe « {group_name} » (code STAT1A) : projet statistique ({len(tasks)} tâches) + projet d'économie"
           " en attente du questionnaire d'Alexis")
     print(f"  3 réunions, {len(FILES)} fichiers, 2 sondages, commentaires, tchats, notifications, {perso} tâches perso,"

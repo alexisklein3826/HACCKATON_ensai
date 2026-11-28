@@ -7,6 +7,8 @@ Le membre choisi est celui qui peut placer le plus d'heures avant l'échéance (
 """
 from datetime import date, datetime, timedelta
 
+from app import clock as _clock
+
 from fastapi import APIRouter, HTTPException
 from sqlmodel import Session, select
 
@@ -41,7 +43,7 @@ def compute(session: Session, p: Project, user: User, absent: set[date]):
     """Plan de redistribution (déterministe, sans rien écrire) : (actions, charges avant/après, perdu, non placé)."""
     if p.status == "draft":
         raise HTTPException(409, "Le rétroplanning n'est pas encore généré")
-    now = datetime.now().replace(second=0, microsecond=0)
+    now = _clock.now().replace(second=0, microsecond=0)
     members = group_members(session, p.group_id)
     tasks = [t for t in session.exec(select(Task).where(Task.project_id == p.id).order_by(Task.due, Task.order))
              if t.status != "done" and t.due > now]

@@ -2,6 +2,8 @@
 from collections import Counter
 from datetime import date, datetime, timedelta
 
+from app import clock as _clock
+
 from fastapi import APIRouter, HTTPException
 from sqlmodel import Session, select
 
@@ -96,7 +98,7 @@ def put_profile(data: ProfileIn, session: SessionDep, user: CurrentUser):
     p = session.get(UserProfile, user.id) or UserProfile(user_id=user.id)
     for k, v in data.model_dump().items():
         setattr(p, k, v)
-    p.updated_at = datetime.now()
+    p.updated_at = _clock.now()
     session.add(p)
     session.commit()
     return ProfileOut(exists=True, **data.model_dump())
@@ -120,7 +122,7 @@ def put_answer(project_id: int, data: AnswerIn, session: SessionDep, user: Curre
     values["unavailable"] = [d.isoformat() for d in data.unavailable]
     for k, v in values.items():
         setattr(a, k, v)
-    a.updated_at = datetime.now()
+    a.updated_at = _clock.now()
     session.add(a)
     session.commit()
     return AnswerOut(exists=True, **data.model_dump())
@@ -143,7 +145,7 @@ def pending_surveys(session: SessionDep, user: CurrentUser):
     rows = session.exec(
         select(Project, Group).join(Group, Group.id == Project.group_id)
         .join(Membership, Membership.group_id == Group.id)
-        .where(Membership.user_id == user.id, Project.deadline > datetime.now())
+        .where(Membership.user_id == user.id, Project.deadline > _clock.now())
     ).all()
     return [PendingSurvey(project_id=p.id, project_title=p.title, group_id=g.id, group_name=g.name, status=p.status)
             for p, g in rows if session.get(ProjectAnswer, (p.id, user.id)) is None]

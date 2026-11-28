@@ -1,5 +1,7 @@
 """Rythme de vie : activités récurrentes, repas et récupération, bilan de la semaine."""
 from datetime import date, datetime, time, timedelta
+
+from app import clock as _clock
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException
@@ -22,7 +24,7 @@ def _hm(s: str) -> time:
 
 def materialize(session: Session, r: Routine, since: Optional[date] = None) -> int:
     """(Re)pose l'activité dans l'agenda de `since` (défaut : aujourd'hui) à +16 semaines."""
-    since = since or date.today()
+    since = since or _clock.today()
     for e in session.exec(select(Event).where(Event.owner_id == r.owner_id, Event.uid == f"routine-{r.id}",
                                               Event.start >= datetime.combine(since, time(0)))):
         session.delete(e)
@@ -88,7 +90,7 @@ def update_routine(routine_id: int, data: RoutineIn, session: SessionDep, user: 
 def delete_routine(routine_id: int, session: SessionDep, user: CurrentUser):
     r = _own(session, routine_id, user.id)
     for e in session.exec(select(Event).where(Event.owner_id == user.id, Event.uid == f"routine-{r.id}",
-                                              Event.start >= datetime.now())):
+                                              Event.start >= _clock.now())):
         session.delete(e)
     session.delete(r)
     session.commit()
@@ -118,7 +120,7 @@ def _hours(a: datetime, b: datetime) -> float:
 @router.get("/me/week", response_model=WeekOut)
 def my_week(session: SessionDep, user: CurrentUser, start: Optional[date] = None):
     """Bilan de la semaine (lundi → dimanche) : cours, travail, activités, temps libre, sommeil, alertes."""
-    monday = (start or date.today())
+    monday = (start or _clock.today())
     monday -= timedelta(days=monday.weekday())
     lo, hi = datetime.combine(monday, time(0)), datetime.combine(monday + timedelta(days=7), time(0))
     events = session.exec(select(Event).where(Event.owner_id == user.id, Event.end > lo, Event.start < hi, not_declined())).all()

@@ -2,6 +2,8 @@ import secrets
 import uuid
 from datetime import datetime, time, timedelta
 
+from app import clock as _clock
+
 from fastapi import APIRouter, HTTPException
 from sqlmodel import Session, select
 
@@ -148,7 +150,7 @@ def _remove_member(session: Session, group: Group, user) -> None:
         if a:
             session.delete(a)
     for ev in session.exec(select(Event).where(Event.owner_id == user.id, Event.group_id == group_id,
-                                               Event.start >= datetime.now())).all():
+                                               Event.start >= _clock.now())).all():
         session.delete(ev)
     session.delete(me)
     session.flush()

@@ -11,6 +11,8 @@ from app.services.activity import log_activity
 from app.services.notify import dispatch
 from datetime import date
 
+from app import clock as _clock
+
 from app.schemas import ActivityOut, BadgeOut, ChallengesOut, CommentIn, CommentOut, PeopleIn, ReportOut, ReportMember, ReportPoll, ReportTask, PollIn, PollOptionOut, PollOut, TaskRead, VoteIn
 
 router = APIRouter(tags=["collaboration"])
@@ -331,7 +333,7 @@ def project_report(project_id: int, session: SessionDep, user: CurrentUser):
     return ReportOut(title=p.title, type=p.type, created_at=p.created_at, deadline=p.deadline,
                      progress=round(done_total / total, 3) if total else 0.0, total_hours=total, done_hours=done_total,
                      tasks_total=len(tasks), tasks_done=sum(1 for t in tasks if t.status == "done"),
-                     members=out_members, polls=polls, generated_at=datetime.now())
+                     members=out_members, polls=polls, generated_at=_clock.now())
 
 
 @router.get("/projects/{project_id}/challenges", response_model=ChallengesOut)
@@ -358,7 +360,7 @@ def project_challenges(project_id: int, session: SessionDep, user: CurrentUser):
             done_at.setdefault(t.id, t.due)  # terminée sans trace : supposée à temps
         else:
             done_at.pop(t.id, None)
-    now = datetime.now()
+    now = _clock.now()
 
     # Série : jours consécutifs (jusqu'à aujourd'hui) sans aucune tâche en retard
     streak = best = run = 0

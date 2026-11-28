@@ -1,5 +1,7 @@
 from datetime import datetime, timedelta
 
+from app import clock as _clock
+
 from fastapi import APIRouter, HTTPException
 from sqlmodel import Session, select
 
@@ -26,7 +28,7 @@ def _uid(t: PersonalTask) -> str:
 
 
 def _now() -> datetime:
-    return datetime.now().replace(second=0, microsecond=0)
+    return _clock.now().replace(second=0, microsecond=0)
 
 
 def _future_sessions(session: Session, t: PersonalTask) -> list[Event]:
@@ -80,7 +82,7 @@ def update_task(task_id: int, data: PersonalTaskUpdate, session: SessionDep, use
     t = _own(session, task_id, user.id)
     changes = data.model_dump(exclude_unset=True)
     if "done" in changes and changes["done"] != t.done:
-        t.done_at = datetime.now() if changes["done"] else None
+        t.done_at = _clock.now() if changes["done"] else None
         if changes["done"]:
             _drop_future(session, t)  # terminée : ses séances à venir libèrent l'agenda
     if "done_minutes" in changes:

@@ -10,6 +10,8 @@ import logging
 import os
 from datetime import datetime, timedelta
 
+from app import clock as _clock
+
 from sqlmodel import Session, select
 
 log = logging.getLogger("uvicorn.error")
@@ -32,7 +34,7 @@ def run_reminders(session: Session, now: datetime | None = None) -> int:
     from app.routers.projects import task_people
     from app.services.notify import dispatch
 
-    now = now or datetime.now()
+    now = now or _clock.now()
     soon = now + timedelta(hours=24)
     sent: list[tuple[set[int], str, str, str]] = []  # (destinataires, titre push, texte, lien)
 

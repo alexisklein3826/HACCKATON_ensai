@@ -2,6 +2,8 @@
 mentions @pseudo, non-lus et notifications."""
 import re
 from datetime import datetime
+
+from app import clock as _clock
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException
@@ -271,7 +273,7 @@ def edit_message(message_id: int, data: MessageEdit, session: SessionDep, user: 
     if m.author_id != user.id:
         raise HTTPException(403, "Vous ne pouvez modifier que vos messages")
     m.body = data.body.strip()
-    m.edited_at = datetime.now()
+    m.edited_at = _clock.now()
     session.add(m)
     session.commit()
     session.refresh(m)
@@ -294,7 +296,7 @@ def delete_message(message_id: int, session: SessionDep, user: CurrentUser):
 def pin_message(message_id: int, session: SessionDep, user: CurrentUser):
     m, c, p = _message(session, message_id, user)
     if not m.pinned:
-        m.pinned, m.pinned_by, m.pinned_at = True, user.id, datetime.now()
+        m.pinned, m.pinned_by, m.pinned_at = True, user.id, _clock.now()
         session.add(m)
         if m.author_id != user.id:
             _notify(session, {m.author_id}, "pin", user, p, c, m, m.body)

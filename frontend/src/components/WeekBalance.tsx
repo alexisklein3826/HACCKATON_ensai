@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import clsx from "clsx";
-import { AlertTriangle, HeartPulse } from "lucide-react";
+import { AlertTriangle, Coffee, HeartPulse, Moon } from "lucide-react";
 import { Link } from "react-router-dom";
 import { lifeApi, type WeekSummary } from "../api";
 import { useI18n, type Key } from "../i18n";
@@ -8,7 +7,6 @@ import { fmtH } from "../lib/dates";
 import { Card } from "./ui";
 
 const COLORS = { classes: "#3b82f6", work: "rgb(var(--brand-500))", activities: "#f97316" };
-const DAYS: Key[] = ["day_0", "day_1", "day_2", "day_3", "day_4", "day_5", "day_6"];
 
 function alertText(t: (k: Key, p?: Record<string, string | number>) => string, a: WeekSummary["alerts"][number], lang: string) {
   const p = a.params as Record<string, string | number>;
@@ -26,40 +24,26 @@ export default function WeekBalance() {
   const { t, lang } = useI18n();
   const { data: w } = useQuery({ queryKey: ["week"], queryFn: lifeApi.week });
   if (!w) return null;
-  const max = Math.max(8, ...w.days.map((d) => d.classes + d.work + d.activities));
-  const today = new Date().toDateString();
-  const legend: [keyof typeof COLORS, Key, number][] = [
-    ["classes", "week_classes", w.classes], ["work", "week_work", w.work], ["activities", "week_activities", w.activities],
+  const stats: { label: Key; value: string; color?: string; icon?: typeof Moon }[] = [
+    { label: "week_classes", value: fmtH(w.classes), color: COLORS.classes },
+    { label: "week_work", value: fmtH(w.work), color: COLORS.work },
+    { label: "week_activities", value: fmtH(w.activities), color: COLORS.activities },
+    { label: "week_free", value: fmtH(w.free), icon: Coffee },
+    { label: "week_sleep", value: fmtH(w.sleep_avg), icon: Moon },
   ];
   return (
     <Card accent className="mt-6 p-5">
-      <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2">
-        <h2 className="flex items-center gap-2 font-semibold text-slate-800"><HeartPulse className="h-4 w-4 text-brand-500" /> {t("week_title")}</h2>
-        {legend.map(([k, label, h]) => (
-          <span key={k} className="flex items-center gap-1.5 text-xs text-slate-600">
-            <span className="h-2.5 w-2.5 rounded-sm" style={{ background: COLORS[k] }} /> {t(label)} · <b className="text-slate-800">{fmtH(h)}</b>
-          </span>
+      <h2 className="mb-4 flex items-center gap-2 font-semibold text-slate-800"><HeartPulse className="h-4 w-4 text-brand-500" /> {t("week_title")}</h2>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        {stats.map((s) => (
+          <div key={s.label} className="rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-slate-200/70">
+            <p className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
+              {s.color ? <span className="h-2 w-2 rounded-full" style={{ background: s.color }} /> : s.icon && <s.icon className="h-3.5 w-3.5" />}
+              {t(s.label)}
+            </p>
+            <p className="mt-1 font-head text-xl font-bold text-slate-900">{s.value}</p>
+          </div>
         ))}
-        <span className="text-xs text-slate-600">{t("week_free")} · <b className="text-slate-800">{fmtH(w.free)}</b></span>
-        <span className="text-xs text-slate-600">{t("week_sleep")} · <b className="text-slate-800">{fmtH(w.sleep_avg)}</b></span>
-      </div>
-      <div className="grid grid-cols-7 gap-2">
-        {w.days.map((d, i) => {
-          const isToday = new Date(`${d.date}T12:00:00`).toDateString() === today;
-          return (
-            <div key={d.date} className="flex flex-col items-center gap-1.5">
-              <div className="flex h-28 w-full max-w-12 flex-col-reverse overflow-hidden rounded-lg bg-slate-100"
-                title={`${t("week_classes")} ${fmtH(d.classes)} · ${t("week_work")} ${fmtH(d.work)} · ${t("week_activities")} ${fmtH(d.activities)}`}>
-                {(["classes", "work", "activities"] as const).map((k) => (
-                  <div key={k} style={{ height: `${(d[k] / max) * 100}%`, background: COLORS[k] }} />
-                ))}
-              </div>
-              <span className={clsx("text-xs font-semibold", isToday ? "text-brand-600" : "text-slate-500")}>
-                {t(DAYS[i])}{d.late > 0 && <span className="ml-0.5 text-amber-500" title={t("week_alert_late", { n: d.late })}>●</span>}
-              </span>
-            </div>
-          );
-        })}
       </div>
       {w.alerts.length > 0 ? (
         <div className="mt-4 flex flex-wrap gap-2">

@@ -74,7 +74,9 @@ def backfill_events(session: Session) -> None:
     # importés d'un .ics (uid présent, hors réunions/seed) ; les créneaux saisis à la main ne bougent pas.
     imported = session.exec(select(Event).where(
         Event.uid.is_not(None), Event.slot_type.in_(["cm", "td", "tp", "perso", "sport", "groupe", "autre"]),
-        Event.task_id.is_(None), Event.group_id.is_(None))).all()
+        Event.task_id.is_(None), Event.group_id.is_(None),
+        # créneaux créés par l'appli (activités, séances perso, révisions, démo) : jamais reclassés
+        *[Event.uid.not_like(f"{prefix}-%") for prefix in ("routine", "perso", "exam", "edt", "seed", "meeting")])).all()
     for ev in imported:
         slot = classify(ev.title, ev.location)[1]
         if slot != ev.slot_type:
