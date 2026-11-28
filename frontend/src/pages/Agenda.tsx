@@ -336,7 +336,7 @@ export default function Agenda() {
             const c = colorOf(e);
             return {
               id: String(e.id), start: e.start, end: e.end, title: labelOf(e),
-              backgroundColor: `${c}38`, borderColor: c, textColor: "rgb(var(--slate-900))",
+              backgroundColor: `color-mix(in srgb, ${c} 24%, rgb(var(--surface)))`, borderColor: c, // opaque : la grille ne se voit plus à travers textColor: "rgb(var(--slate-900))",
               extendedProps: { ev: e },
             };
           })]}
